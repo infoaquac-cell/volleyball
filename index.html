@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>לוח עמדות כדורעף</title>
+<meta name="claude:search" content="לוח עמדות כדורעף בעברית. גוררים שחקניות על מגרש, מנהלים שקופיות סיבוב עם קבלה והגנה, ומציגים כמו מצגת. Volleyball rotation and lineup board.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Arial,sans-serif;background:#eef0f4;color:#1c2333}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid #c9ced9;background:#fff;border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover{background:#f2f4f9}
+button.on{background:#2f4bd8;color:#fff;border-color:#2f4bd8}
+input,select,textarea{border:1px solid #c9ced9;border-radius:6px;padding:4px 6px;background:#fff;width:100%}
+header{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #d8dce5}
+#title{width:250px;font-weight:700;font-size:18px}
+.sep{flex:1}
+main{display:grid;grid-template-columns:190px minmax(0,1fr) 360px;gap:14px;padding:14px;align-items:start}
+.panel{background:#fff;border:1px solid #d8dce5;border-radius:10px;padding:10px}
+h2{font-size:14px;margin-bottom:8px}
+#slides{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.thumb{cursor:pointer;border:2px solid transparent;border-radius:8px;padding:4px;font-size:13px;text-align:center}
+.thumb.on{border-color:#2f4bd8;background:#eef1ff}
+.thumb.child{margin-inline-start:24px;background:#fdf3e6}
+.thumb.child.on{background:#eef1ff}
+.mini{position:relative;width:100%;aspect-ratio:1;background:#f3b15f;border-top:4px solid #1c2333;margin-bottom:3px;direction:ltr}
+.mini i{position:absolute;width:11px;height:11px;border-radius:50%;transform:translate(-50%,-50%)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+#stage{max-width:min(100%,480px,max(280px,calc(100vh - 300px)));min-width:280px;margin:0 auto;width:100%}
+#slideName{font-size:20px;font-weight:700;text-align:center;margin-bottom:8px}
+.net{height:12px;background:repeating-linear-gradient(90deg,#1c2333 0 3px,#fff 3px 10px);border:2px solid #1c2333}
+.court{position:relative;width:100%;aspect-ratio:1;background:#f3b15f;border:4px solid #fff;outline:2px solid #b97a30;direction:ltr;touch-action:pan-y;container-type:inline-size}
+.court.draw{cursor:crosshair;touch-action:none}
+.attack{position:absolute;left:0;right:0;top:33.33%;height:4px;background:#fff}
+.zone{position:absolute;transform:translate(-50%,-50%);font-size:14cqw;font-weight:800;color:#fff;opacity:.35;pointer-events:none}
+.court svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.player{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;cursor:grab;user-select:none;touch-action:none;z-index:2;direction:rtl;width:max-content}
+.court.draw .player{pointer-events:none}
+.disc{width:9.5cqw;height:9.5cqw;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:4.4cqw;border:.6cqw solid #fff;box-shadow:0 2px 6px #0005}
+.name{background:#fff;border-radius:5px;padding:0 1.2cqw;font-size:3.4cqw;font-weight:700;white-space:nowrap;margin-top:2px}
+.role{font-size:2.5cqw;background:#1c2333;color:#fff;border-radius:4px;padding:0 1cqw;white-space:nowrap}
+.serve{font-size:3cqw;font-weight:800;background:#ffe14d;color:#1c2333;border-radius:4px;padding:0 1.5cqw;margin-top:2px}
+.player.sel .disc{outline:3px solid #2f4bd8;outline-offset:2px}
+.dragging{opacity:.85;z-index:9;pointer-events:none}
+#benchWrap{margin-top:10px}
+#bench{display:flex;flex-wrap:wrap;gap:8px;min-height:74px;padding:8px;background:#fff;border:2px dashed #aab2c5;border-radius:10px}
+#bench .player{position:static;transform:none}
+#bench .disc,.ghost .disc{width:38px;height:38px;font-size:16px;border-width:2px}
+#bench .name,.ghost .name{font-size:12px;padding:0 5px}
+#bench .role,.ghost .role{font-size:10px;padding:0 4px}
+.ghost{position:fixed;z-index:99}
+#notes{margin-top:10px;min-height:70px;resize:vertical}
+.pl{display:grid;grid-template-columns:22px 44px 1fr 112px 28px;gap:5px;align-items:center;margin-bottom:5px;padding:2px;border-radius:6px}
+.pl.sel{background:#e4e9ff}
+input.dot{width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer}
+.dot::-webkit-color-swatch-wrapper{padding:2px}
+.dot::-webkit-color-swatch{border:0;border-radius:50%}
+.pl button{padding:2px 0}
+.hint{font-size:12px;color:#5b6478;margin-top:8px;line-height:1.5}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1c2333;color:#fff;padding:8px 16px;border-radius:8px;display:none;z-index:100}
+#exit{display:none;position:fixed;top:12px;left:12px;z-index:50}
+body.present header,body.present aside,body.present #benchWrap,body.present #tools{display:none}
+body.present main{display:block}
+body.present #stage{max-width:min(96vw,calc(100vh - 150px))}
+body.present #exit{display:block}
+body.present #notes{border:0;background:transparent;text-align:center;resize:none}
+#print{display:none}
+#nav{display:none;justify-content:center;gap:12px;margin-top:10px}
+#nav button{padding:10px 22px;font-size:17px}
+body.present #nav{display:flex}
+@media (max-width:980px){main{grid-template-columns:minmax(0,1fr)}#stage{max-width:min(85%,420px)}#slides{flex-direction:row;overflow-x:auto}.thumb{min-width:80px}}
+@media (max-width:600px){
+  main{padding:8px;gap:8px}
+  header{padding:8px}
+  .sep{display:none}
+  #title{width:100%}
+  button{padding:9px 11px}
+  #stage{max-width:100%}
+  .disc{width:11cqw;height:11cqw;font-size:5cqw}
+  .name{font-size:3.8cqw}
+  .role{font-size:3cqw}
+  input,select,textarea{font-size:16px}
+  .pl{grid-template-columns:24px 40px minmax(0,1fr) 104px 30px}
+}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  header,main,#toast,#exit{display:none!important}
+  body{background:#fff}
+  #print{display:block}
+  .page{break-after:page;width:165mm;margin:0 auto}
+  .page:last-child{break-after:auto}
+  .page h1{text-align:center;font-size:20px;margin-bottom:8px}
+  .page p{white-space:pre-wrap;margin-top:8px}
+}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#2f4bd8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body>
+<header>
+  <input id="title" aria-label="שם הקבוצה">
+  <span class="sep"></span>
+  <button id="undo">↶ בטל</button>
+  <button id="present">▶ מצגת</button>
+  <button id="printBtn">🖨 הדפסה / PDF</button>
+  <button id="save">💾 שמירה לקובץ</button>
+  <button id="load">📂 טעינה מקובץ</button>
+  <input type="file" id="file" accept=".json" hidden>
+</header>
+<button id="exit">✕ יציאה מהמצגת</button>
+<main>
+  <aside class="panel">
+    <h2>שקופיות</h2>
+    <div id="slides"></div>
+    <div class="row">
+      <button id="six" title="מעבר למערך הבא">⟳ החלפה</button>
+      <button id="pairs" title="מוסיף קבלה והגנה אחרי כל שקופית סיבוב">+ קבלה והגנה</button>
+      <button id="dup">+ שכפול</button>
+      <button id="del">מחיקה</button>
+      <button id="up" title="הזזה למעלה">▲</button>
+      <button id="down" title="הזזה למטה">▼</button>
+    </div>
+  </aside>
+  <section id="stage">
+    <input id="slideName" aria-label="שם השקופית">
+    <div class="row" id="tools" style="justify-content:center;margin-bottom:8px">
+      <button id="rotate">⟳ סיבוב</button>
+      <button id="arrow">➜ ציור חצים</button>
+      <button id="clearArrows">מחיקת חצים</button>    </div>
+    <div class="net"></div>
+    <div id="court" class="court"></div>
+    <div id="benchWrap"><h2>ספסל</h2><div id="bench"></div></div>
+    <div id="nav"><button id="prev">→ הקודם</button><button id="next">הבא ←</button></div>
+    <textarea id="notes" placeholder="הערות לשקופית (הנחיות לשחקניות)"></textarea>
+  </section>
+  <aside class="panel">
+    <h2>שחקניות (שם, מספר, תפקיד)</h2>
+    <div id="roster"></div>
+    <button id="add">+ הוספת שחקנית</button>
+    <p class="hint">• גוררים שחקנית לכל מקום במגרש.<br>• גרירה על שחקנית אחרת מחליפה ביניהן (כולל מהספסל).<br>• שינוי שם או מספר כאן מתעדכן בכל השקופיות.<br>• חצים במקלדת מעבירים בין שקופיות.</p>
+  </aside>
+</main>
+<div id="print"></div>
+<div id="toast"></div>
+<script>
+const KEY='vb-lineup-v1';
+const ROLES={'מגישה':'#7b3fc4','מצליבה':'#d63b3b','קבלנית 1':'#2f4bd8','קבלנית 2':'#1288b0','חוסמת אמצע':'#12875a','ליברו':'#e0a100','כללי':'#59627a'};
+/* zones 1..6 — net at the top */
+const Z={1:[83,73],2:[83,19],3:[50,19],4:[17,19],5:[17,73],6:[50,80]};
+const $=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const at=z=>({x:Z[z][0],y:Z[z][1]});
+
+/* clockwise rotation: 2→1→6→5→4→3→2 */
+const NEXT={2:1,1:6,6:5,5:4,4:3,3:2};
+/* a new user starts with six rotation folders and placeholder names */
+function fresh(){
+  const roles=['מגישה','קבלנית 1','חוסמת אמצע','מצליבה','קבלנית 2','חוסמת אמצע','ליברו','כללי','כללי'];
+  const roster=roles.map((role,i)=>({id:uid(),name:'שחקנית '+(i+1),num:String(i+1),role}));
+  let zones=Object.fromEntries(roster.slice(0,6).map((p,i)=>[p.id,String([2,3,4,5,6,1][i])]));
+  const tops=[];
+  for(let i=0;i<6;i++){
+    tops.push({id:uid(),name:'מגישה ב-'+zones[roster[0].id],notes:'',arrows:[],zones,pos:Object.fromEntries(Object.entries(zones).map(([id,z])=>[id,at(z)]))});
+    zones=Object.fromEntries(Object.entries(zones).map(([id,z])=>[id,String(NEXT[z])]));
+  }
+  return {title:'מערך עמדות כדורעף',cur:0,roster,slides:grouped([...tops,...tops.flatMap(variants)]),ordered:true,folders:true,liberoSynced:true};
+}
+const valid=s=>s&&Array.isArray(s.roster)&&Array.isArray(s.slides)&&s.slides.length>0;
+/* spots used by the earlier ready-made receive and defence slides, to tell whether one was moved since */
+const GENERATED=new Set(('88,75 80,60 26,12 9,15 22,66 50,73 80,66 70,9 23,62 8,11 9,82 89,12 60,8 20,62 44,73 61,87 90,82 80,62 21,15 8,8 21,66 '+
+  '81,66 90,14 25,62 15,22 52,73 80,68 88,12 55,8 18,62 45,74 62,21 17,14 50,11 83,14 17,66 50,86 83,66').split(' '));
+const isRotation=sl=>!sl.parent&&/^מגישה ב-[1-6]$/.test(sl.name);
+/* a folder is a slide followed by the slides whose parent it is */
+function grouped(slides){
+  const ids=new Set(slides.map(s=>s.id));
+  slides.forEach(s=>{if(s.parent&&!ids.has(s.parent))delete s.parent});
+  return slides.filter(s=>!s.parent).flatMap(top=>[top,...slides.filter(s=>s.parent===top.id)]);
+}
+/* receive and defence start in the rotation slide's own spots */
+function variants(base){
+  return['קבלה','הגנה'].map(t=>({id:uid(),name:t+' – '+base.name,parent:base.id,notes:'',arrows:[],pos:clone(base.pos),zones:clone(base.zones||zonesOf(base.pos))}));
+}
+/* a player's own colour wins over the colour of the role */
+const colorOf=p=>p?.color||ROLES[p?.role]||ROLES['כללי'];
+/* converts lineups saved with the previous role names */
+function upgrade(s){
+  let outside=0;
+  s.roster.forEach(p=>{
+    if(p.role==='מעבירה')p.role='מגישה';
+    else if(p.role==='אלכסונית')p.role='מצליבה';
+    else if(p.role==='תוקפת חוץ')p.role='קבלנית '+(outside++%2+1);
+  });
+  s.slides.forEach(sl=>sl.notes=String(sl.notes||'').replaceAll('מעבירה','מגישה'));
+  /* once: rotation slides go first, in the order 2,1,6,5,4,3 */
+  if(!s.ordered){
+    const rank=sl=>{const m=/^מגישה ב-([1-6])$/.exec(sl.name);return m?'216543'.indexOf(m[1]):6};
+    s.slides.sort((a,b)=>rank(a)-rank(b));
+    s.cur=0;s.ordered=true;
+  }
+  /* once: each rotation becomes a folder holding its receive and defence slides */
+  if(!s.folders){
+    s.slides.forEach(c=>{
+      const m=/^(?:קבלה|הגנה) – (.+)$/.exec(c.name),base=m&&s.slides.find(b=>b.name===m[1]);
+      if(!base)return;
+      c.parent=base.id;
+      if(c.zones&&Object.values(c.pos).every(p=>GENERATED.has(p.x+','+p.y))){c.pos=clone(base.pos);c.zones=zonesOf(base.pos);c.arrows=[]}
+    });
+    s.slides.filter(isRotation).forEach(b=>{if(!s.slides.some(c=>c.parent===b.id))s.slides.push(...variants(b))});
+    s.slides=grouped(s.slides);s.cur=0;s.folders=true;
+  }
+  /* once: a libero already placed in a rotation slide joins its receive and defence */
+  if(!s.liberoSynced){
+    const liberos=s.roster.filter(p=>p.role==='ליברו').map(p=>p.id);
+    s.slides.filter(c=>c.parent).forEach(c=>{
+      const top=s.slides.find(t=>t.id===c.parent);
+      const lib=liberos.find(id=>top.pos[id]&&!c.pos[id]),out=Object.keys(c.pos).find(id=>!top.pos[id]);
+      if(!lib||!out)return;
+      c.pos[lib]=c.pos[out];delete c.pos[out];
+      if(c.zones&&c.zones[out]){c.zones[lib]=c.zones[out];delete c.zones[out]}
+    });
+    s.liberoSynced=true;
+  }
+  return s;
+}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=valid(S)?upgrade(S):fresh();
+let history=[],selected=null,drawing=false;
+const slide=()=>S.slides[S.cur];
+const player=id=>S.roster.find(p=>p.id===id);
+let warned=false;
+function persist(){
+  try{localStorage.setItem(KEY,JSON.stringify(S))}
+  catch(e){if(!warned){warned=true;toast('הדפדפן לא שומר אוטומטית – השתמשו בשמירה לקובץ')}}
+}
+function remember(){history.push(JSON.stringify(S));if(history.length>80)history.shift()}
+function change(fn){remember();fn();persist();render()}
+let tt;
+function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(tt);tt=setTimeout(()=>$('toast').style.display='none',3000)}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+function token(p,zone){
+  const t=el('div','player'+(p.id===selected?' sel':''));
+  t.dataset.id=p.id;
+  const d=el('div','disc',zone||p.num);d.style.background=colorOf(p);
+  t.append(d,el('div','name',p.name),el('div','role',p.role));
+  return t;
+}
+function arrowSvg(list,prefix){
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 100 100');
+  svg.innerHTML=`<defs><marker id="${prefix}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c2333"/></marker></defs>`;
+  list.forEach(a=>{
+    const l=document.createElementNS(ns,'line');
+    Object.entries({x1:a.x1,y1:a.y1,x2:a.x2,y2:a.y2,stroke:'#1c2333','stroke-width':1,'stroke-dasharray':'2.5 1.2','marker-end':`url(#${prefix})`}).forEach(([k,v])=>l.setAttribute(k,v));
+    svg.append(l);
+  });
+  return svg;
+}
+/* numbers are fixed when a slide is first shown; receive and defence take them from their rotation slide,
+   and a player who is not in it (libero) gets the number of the one she replaced */
+function zonesShown(s){
+  const own=s.zones||(s.zones=zonesOf(s.pos));
+  const parent=s.parent&&S.slides.find(p=>p.id===s.parent);
+  if(!parent)return own;
+  const base=parent.zones||(parent.zones=zonesOf(parent.pos));
+  const free=Object.keys(base).filter(id=>!s.pos[id]).map(id=>base[id]);
+  const shown={};
+  for(const id in s.pos)if(base[id])shown[id]=base[id];
+  for(const id in s.pos)if(!shown[id]&&free.length){const i=free.indexOf(own[id]);shown[id]=free.splice(Math.max(i,0),1)[0]}
+  return shown;
+}
+function fillCourt(court,s,prefix){
+  court.replaceChildren(el('div','attack'));
+  for(const z in Z){const n=el('div','zone',z);n.style.left=Z[z][0]+'%';n.style.top=Z[z][1]+'%';court.append(n)}
+  court.append(arrowSvg(s.arrows,prefix));
+  const zones=zonesShown(s);
+  for(const [id,c] of Object.entries(s.pos)){
+    const p=player(id);if(!p)continue;
+    const t=token(p,zones[id]);t.style.left=c.x+'%';t.style.top=c.y+'%';court.append(t);
+    if(isRotation(s)&&String(zones[id])==='1')t.append(el('div','serve','סרב'));
+  }
+}
+function renderStage(){
+  const s=slide();
+  fillCourt($('court'),s,'ah');
+  $('court').classList.toggle('draw',drawing);
+  $('arrow').classList.toggle('on',drawing);
+  $('rotate').hidden=!!s.parent;
+  $('bench').replaceChildren(...S.roster.filter(p=>!s.pos[p.id]).map(p=>token(p)));
+}
+function renderSlides(){
+  const open=slide().parent||slide().id;
+  let n=0;
+  $('slides').replaceChildren(...S.slides.map((s,i)=>{
+    const top=!s.parent;if(top)n++;
+    if(!top&&s.parent!==open)return'';
+    const folder=S.slides.some(c=>c.parent===s.id);
+    const t=el('div','thumb'+(i===S.cur?' on':'')+(top?'':' child'));
+    const m=el('div','mini');
+    for(const [id,c] of Object.entries(s.pos)){
+      const d=el('i');d.style.left=c.x+'%';d.style.top=c.y+'%';d.style.background=colorOf(player(id));m.append(d);
+    }
+    const parent=S.slides.find(p=>p.id===s.parent);
+    const label=top?(folder?(s.id===open?'📂 ':'📁 '):'')+n+'. '+s.name:s.name.replace(' – '+parent.name,'');
+    t.append(m,el('div',null,label));
+    t.onclick=()=>go(i);
+    return t;
+  }));
+}
+function renderRoster(){
+  $('roster').replaceChildren(...S.roster.map(p=>{
+    const row=el('div','pl'+(p.id===selected?' sel':''));row.dataset.id=p.id;
+    const dot=el('input','dot');dot.type='color';dot.value=colorOf(p);dot.title='צבע השחקנית';dot.setAttribute('aria-label','צבע');
+    dot.onchange=()=>change(()=>p.color=dot.value);
+    const num=el('input');num.value=p.num;num.maxLength=3;num.inputMode='numeric';num.setAttribute('aria-label','מספר');
+    const name=el('input');name.value=p.name;name.maxLength=30;name.setAttribute('aria-label','שם');
+    const role=el('select');role.setAttribute('aria-label','תפקיד');
+    Object.keys(ROLES).forEach(r=>role.add(new Option(r,r,false,r===p.role)));
+    const x=el('button',null,'✕');x.title='הסרת שחקנית';
+    for(const [input,key] of [[num,'num'],[name,'name']]){
+      let saved=false;
+      input.onfocus=()=>{saved=false;select(p.id)};
+      input.oninput=()=>{if(!saved){remember();saved=true}p[key]=input.value;persist();renderStage()};
+    }
+    role.onchange=()=>change(()=>p.role=role.value);
+    x.onclick=()=>{change(()=>{S.roster=S.roster.filter(q=>q.id!==p.id);S.slides.forEach(s=>delete s.pos[p.id])});toast('השחקנית הוסרה – אפשר להחזיר עם "בטל"')};
+    row.append(dot,num,name,role,x);
+    return row;
+  }));
+}
+function render(){
+  $('title').value=S.title;
+  $('slideName').value=slide().name;
+  $('notes').value=slide().notes;
+  renderSlides();renderStage();renderRoster();
+}
+function select(id){
+  selected=id;
+  document.querySelectorAll('.pl,.player').forEach(e=>e.classList.toggle('sel',e.dataset.id===id));
+}
+function go(i){S.cur=Math.max(0,Math.min(S.slides.length-1,i));persist();render()}
+
+/* text fields */
+for(const [id,apply] of [['title',v=>S.title=v],['slideName',v=>{const s=slide();S.slides.forEach(c=>{if(c.parent===s.id)c.name=c.name.replace(' – '+s.name,' – '+v)});s.name=v}],['notes',v=>slide().notes=v]]){
+  let saved=false;
+  $(id).onfocus=()=>saved=false;
+  $(id).oninput=()=>{if(!saved){remember();saved=true}apply($(id).value);persist();if(id==='slideName')renderSlides()};
+}
+$('notes').addEventListener('focus',()=>{if(document.body.classList.contains('present'))$('notes').blur()});
+
+/* court coordinates */
+function pct(e){
+  const r=$('court').getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
+  return {x,y,inside:x>=0&&x<=100&&y>=0&&y<=100};
+}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* drag players */
+function startDrag(e){
+  const t=e.target.closest('.player');
+  if(!t||e.button>0||document.body.classList.contains('present'))return;
+  if(drawing&&t.closest('#court'))return;
+  e.preventDefault();
+  document.activeElement?.blur();
+  const id=t.dataset.id;select(id);
+  const sx=e.clientX,sy=e.clientY;
+  let ghost=null;
+  const move=ev=>{
+    if(!ghost){
+      if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<4)return;
+      ghost=token(player(id));ghost.classList.add('ghost','dragging');document.body.append(ghost);
+      t.style.opacity=.25;
+    }
+    ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px';
+  };
+  const end=ev=>{
+    removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+    if(!ghost)return;
+    ghost.remove();
+    if(ev.type==='pointercancel')return renderStage();
+    drop(id,ev);
+  };
+  addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end);
+}
+/* a substitution in a rotation slide carries into its receive and defence */
+function syncFolder(top,before){
+  const out=before.find(id=>!top.pos[id]),inn=Object.keys(top.pos).find(id=>!before.includes(id));
+  if(!out&&!inn)return;
+  for(const c of S.slides.filter(x=>x.parent===top.id)){
+    const zones=c.zones||(c.zones={});
+    const move=(a,b)=>{c.pos[b]=c.pos[a];delete c.pos[a];if(zones[a]){zones[b]=zones[a];delete zones[a]}};
+    if(out&&c.pos[out]){
+      if(inn&&c.pos[inn]){
+        /* she is already in this slide in another spot: whoever she covered there comes back */
+        const back=Object.keys(top.pos).find(id=>!c.pos[id]);
+        if(back)move(inn,back);
+      }
+      if(inn&&!c.pos[inn])move(out,inn);else{delete c.pos[out];delete zones[out]}
+    }else if(!out&&!c.pos[inn]&&Object.keys(c.pos).length<6){c.pos[inn]=clone(top.pos[inn])}
+  }
+}
+function drop(id,e){
+  const s=slide(),from=s.pos[id],p=pct(e);
+  const apply=fn=>change(()=>{const before=Object.keys(s.pos);fn();if(!s.parent)syncFolder(s,before)});
+  const under=document.elementsFromPoint(e.clientX,e.clientY).map(n=>n.closest('.player:not(.ghost)')).find(n=>n&&n.dataset.id!==id);
+  if(under){
+    const other=under.dataset.id,to=s.pos[other];
+    if(from||to)return apply(()=>{
+      if(from)s.pos[other]=from;else delete s.pos[other];
+      if(to)s.pos[id]=to;else delete s.pos[id];
+      /* in receive and defence, two players on court trade spots but keep their own numbers */
+      if(s.zones&&!(s.parent&&from&&to)){
+        const a=s.zones[id],b=s.zones[other];
+        if(a)s.zones[other]=a;else delete s.zones[other];
+        if(b)s.zones[id]=b;else delete s.zones[id];
+      }
+    });
+  }
+  if(p.inside){
+    if(!from&&Object.keys(s.pos).length>=6){toast('כבר יש 6 על המגרש – יש לגרור את המחליפה על השחקנית שיוצאת');return renderStage()}
+    return apply(()=>{
+      s.pos[id]={x:clamp(p.x,6,94),y:clamp(p.y,7,91)};
+      if(s.zones&&!s.zones[id]){const free=Object.keys(Z).find(z=>!Object.values(s.zones).includes(z));if(free)s.zones[id]=free}
+    });
+  }
+  if(from&&document.elementFromPoint(e.clientX,e.clientY)?.closest('#benchWrap'))return apply(()=>{delete s.pos[id];if(s.zones)delete s.zones[id]});
+  renderStage();
+}
+$('court').addEventListener('pointerdown',startDrag);
+$('bench').addEventListener('pointerdown',startDrag);
+
+/* arrows */
+$('court').addEventListener('pointerdown',e=>{
+  if(!drawing||e.button>0)return;
+  e.preventDefault();
+  const a=pct(e);let b=a;
+  const preview=()=>{$('court').querySelector('svg').replaceWith(arrowSvg([...slide().arrows,{x1:a.x,y1:a.y,x2:b.x,y2:b.y}],'ah'))};
+  const move=ev=>{const p=pct(ev);b={x:clamp(p.x,0,100),y:clamp(p.y,0,100)};preview()};
+  const end=()=>{
+    removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+    if(Math.hypot(b.x-a.x,b.y-a.y)>4)change(()=>slide().arrows.push({x1:a.x,y1:a.y,x2:b.x,y2:b.y}));else renderStage();
+  };
+  addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end);
+});
+
+/* assign every player on court to a distinct zone, minimising total distance */
+function zonesOf(pos){
+  const ids=Object.keys(pos);let best=null,cost=Infinity;
+  (function walk(i,used,total,acc){
+    if(total>=cost)return;
+    if(i===ids.length){cost=total;best={...acc};return}
+    for(const z in Z){
+      if(used.has(z))continue;
+      used.add(z);acc[ids[i]]=z;
+      walk(i+1,used,total+(pos[ids[i]].x-Z[z][0])**2+(pos[ids[i]].y-Z[z][1])**2,acc);
+      used.delete(z);
+    }
+  })(0,new Set(),0,{});
+  return best||{};
+}
+$('rotate').onclick=()=>change(()=>{const s=slide();for(const [id,z] of Object.entries(s.zones||zonesOf(s.pos)))if(s.pos[id]){s.pos[id]=at(NEXT[z]);if(s.zones)s.zones[id]=String(NEXT[z])}s.arrows=[]});
+$('arrow').onclick=()=>{drawing=!drawing;renderStage()};
+$('clearArrows').onclick=()=>change(()=>slide().arrows=[]);
+
+$('pairs').onclick=()=>{
+  const bases=S.slides.filter(isRotation);
+  if(!bases.length)return toast('קודם יוצרים את שקופיות הסיבוב בכפתור "החלפה"');
+  let added=0;
+  change(()=>{
+    for(const base of bases){
+      const fresh=variants(base).filter(v=>!S.slides.some(s=>s.name===v.name));
+      S.slides.push(...fresh);
+      added+=fresh.length;
+    }
+    S.slides=grouped(S.slides);S.cur=0;
+  });
+  toast(added?`נוספו ${added} שקופיות`:'לכל סיבוב כבר יש קבלה והגנה');
+};
+
+/* slides */
+/* six rotations of the current lineup, named by the setter's zone, in the order 2→1→6→5→4→3, placed first */
+$('six').onclick=()=>{
+  /* once the rotations exist, the button moves on to the next one */
+  const tops=S.slides.filter(isRotation);
+  if(tops.length){
+    const here=slide().parent||slide().id;
+    return go(S.slides.indexOf(tops[(tops.findIndex(t=>t.id===here)+1)%tops.length]));
+  }
+  const zones=slide().zones||zonesOf(slide().pos);
+  const setter=Object.keys(zones).find(id=>player(id)?.role==='מגישה');
+  if(Object.keys(zones).length!==6||!setter)return toast('צריך שקופית עם 6 שחקניות על המגרש, ואחת מהן מגישה');
+  change(()=>{
+    const made=[];
+    let current={...zones};
+    while(current[setter]!=='2')for(const id in current)current[id]=String(NEXT[current[id]]);
+    for(let i=0;i<6;i++){
+      made.push({id:uid(),name:'מגישה ב-'+current[setter],notes:'',arrows:[],pos:Object.fromEntries(Object.entries(current).map(([id,z])=>[id,at(z)]))});
+      for(const id in current)current[id]=String(NEXT[current[id]]);
+    }
+    /* rotations that already have a slide are left as they are */
+    const missing=made.filter(m=>!S.slides.some(s=>s.name===m.name));
+    S.slides=grouped([...missing,...missing.flatMap(variants),...S.slides]);
+    S.cur=0;S.ordered=S.folders=true;
+    toast(missing.length?`נוספו ${missing.length} תיקיות סיבוב`:'כל הסיבובים כבר קיימים – כדי ליצור מחדש, מוחקים אותם קודם');
+  });
+};
+$('dup').onclick=()=>change(()=>{
+  const c=clone(slide());c.id=uid();c.name+=' (עותק)';
+  S.slides.push(c);S.slides=grouped(S.slides);S.cur=S.slides.indexOf(c);
+});
+$('del').onclick=()=>{
+  const s=slide(),rest=S.slides.filter(x=>x!==s&&x.parent!==s.id);
+  if(!rest.length)return toast('חייבת להישאר שקופית אחת');
+  change(()=>{S.slides=rest;S.cur=Math.min(S.cur,rest.length-1)});
+  toast('נמחק (תיקייה נמחקת עם מה שבתוכה) – אפשר להחזיר עם "בטל"');
+};
+/* moves among siblings, so a folder travels with its contents */
+function shift(d){
+  const s=slide(),siblings=S.slides.filter(x=>x.parent===s.parent),other=siblings[siblings.indexOf(s)+d];
+  if(!other)return;
+  change(()=>{
+    const a=S.slides,i=a.indexOf(s),j=a.indexOf(other);
+    [a[i],a[j]]=[other,s];
+    S.slides=grouped(a);S.cur=S.slides.indexOf(s);
+  });
+}
+$('up').onclick=()=>shift(-1);
+$('down').onclick=()=>shift(1);
+$('add').onclick=()=>change(()=>{
+  const used=S.roster.map(p=>+p.num||0);
+  S.roster.push({id:uid(),name:'שחקנית חדשה',num:String(Math.max(0,...used)+1),role:'כללי'});
+});
+function undo(){if(!history.length)return toast('אין מה לבטל');S=JSON.parse(history.pop());persist();render()}
+$('undo').onclick=undo;
+
+/* presentation */
+function present(on){
+  document.body.classList.toggle('present',on);
+  $('notes').readOnly=$('slideName').readOnly=on;
+  if(on){drawing=false;selected=null;document.activeElement?.blur();render();document.documentElement.requestFullscreen?.().catch(()=>{})}
+  else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+}
+$('present').onclick=()=>present(true);
+$('exit').onclick=()=>present(false);
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)present(false)});
+addEventListener('keydown',e=>{
+  if(e.key==='Escape')return present(false);
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!document.body.classList.contains('present'))return;
+  if(e.key==='ArrowLeft'||e.key==='PageDown'||e.key===' '){e.preventDefault();go(S.cur+1)}
+  else if(e.key==='ArrowRight'||e.key==='PageUp'){e.preventDefault();go(S.cur-1)}
+  else if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();undo()}
+});
+
+/* print */
+function buildPrint(){
+  selected=null;
+  $('print').replaceChildren(...S.slides.map((s,i)=>{
+    const page=el('div','page'),court=el('div','court');
+    fillCourt(court,s,'pr'+i);
+    const bench=S.roster.filter(p=>!s.pos[p.id]).map(p=>`${p.num} ${p.name}`).join(' · ');
+    page.append(el('h1',null,`${S.title} – ${s.name}`),el('div','net'),court,el('p',null,bench?'ספסל: '+bench:''),el('p',null,s.notes));
+    return page;
+  }));
+}
+addEventListener('beforeprint',buildPrint);
+$('printBtn').onclick=()=>window.print();
+
+/* save / load */
+$('save').onclick=()=>{
+  const a=el('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+  a.download='volleyball-lineup.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('load').onclick=()=>$('file').click();
+$('prev').onclick=()=>go(S.cur-1);
+$('next').onclick=()=>go(S.cur+1);
+if(window.claude)$('save').hidden=$('printBtn').hidden=true;
+$('file').onchange=async()=>{
+  const f=$('file').files[0];if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());
+    if(!valid(data)||!data.slides.every(s=>s.pos&&Array.isArray(s.arrows)))throw 0;
+    change(()=>{S=upgrade(data);S.cur=0});toast('המערך נטען');
+  }catch(e){toast('הקובץ לא מתאים ללוח העמדות')}
+  $('file').value='';
+};
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
