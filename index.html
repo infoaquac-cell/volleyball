@@ -60,12 +60,21 @@ input.dot{width:22px;height:22px;padding:0;border:0;background:none;cursor:point
 .hint{font-size:12px;color:#5b6478;margin-top:8px;line-height:1.5}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1c2333;color:#fff;padding:8px 16px;border-radius:8px;display:none;z-index:100}
 #exit{display:none;position:fixed;top:12px;left:12px;z-index:50}
-body.present header,body.present aside,body.present #benchWrap,body.present #tools{display:none}
+body.present header,body.present aside,body.present #benchWrap,body.present #tools,body.present #issues{display:none}
 body.present main{display:block}
 body.present #stage{max-width:min(96vw,calc(100vh - 150px))}
 body.present #exit{display:block}
 body.present #notes{border:0;background:transparent;text-align:center;resize:none}
 #print{display:none}
+#issues{margin-top:10px;padding:10px 12px;background:#fff1f0;border:1px solid #d62828;border-radius:10px;font-size:15px;line-height:1.5}
+#issues.near{background:#fff8e1;border-color:#d99a00}
+#issues p+p{margin-top:6px}
+.player.bad .disc{border-color:#d62828;box-shadow:0 0 0 .9cqw #d62828}
+.player.bad.near .disc{border-color:#ffc400;box-shadow:0 0 0 .9cqw #d99a00}
+#shareAsk{margin:auto;width:min(92vw,400px);border:0;border-radius:12px;padding:16px;line-height:1.5}
+#shareAsk::backdrop{background:#0008}
+#shareAsk p{margin-bottom:12px;white-space:pre-line}
+[hidden]{display:none!important}
 #nav{display:none;justify-content:center;gap:12px;margin-top:10px}
 #nav button{padding:10px 22px;font-size:17px}
 body.present #nav{display:flex}
@@ -106,6 +115,7 @@ body.present #nav{display:flex}
   <span class="sep"></span>
   <button id="undo">↶ בטל</button>
   <button id="present">▶ מצגת</button>
+  <button id="share">📤 שיתוף לקבוצה</button>
   <button id="printBtn">🖨 הדפסה / PDF</button>
   <button id="save">💾 שמירה לקובץ</button>
   <button id="load">📂 טעינה מקובץ</button>
@@ -133,6 +143,7 @@ body.present #nav{display:flex}
       <button id="clearArrows">מחיקת חצים</button>    </div>
     <div class="net"></div>
     <div id="court" class="court"></div>
+    <div id="issues" role="status" hidden></div>
     <div id="benchWrap"><h2>ספסל</h2><div id="bench"></div></div>
     <div id="nav"><button id="prev">→ הקודם</button><button id="next">הבא ←</button></div>
     <textarea id="notes" placeholder="הערות לשקופית (הנחיות לשחקניות)"></textarea>
@@ -145,6 +156,10 @@ body.present #nav{display:flex}
   </aside>
 </main>
 <div id="print"></div>
+<dialog id="shareAsk">
+  <p id="shareList"></p>
+  <div class="row"><button id="shareGo" class="on">לשתף בכל זאת</button><button id="shareFix">לחזור ולתקן</button></div>
+</dialog>
 <div id="toast"></div>
 <script>
 const KEY='vb-lineup-v1';
@@ -276,6 +291,41 @@ function zonesShown(s){
   for(const id in s.pos)if(!shown[id]&&free.length){const i=free.indexOf(own[id]);shown[id]=free.splice(Math.max(i,0),1)[0]}
   return shown;
 }
+/* Position faults, by the 2025-2028 rules. Only the receiving team must keep its rotational order when the
+   ball is served, so only receive slides are checked. Neighbours are compared, and standing level is legal.
+   A referee looks at feet and the board has only a centre point, so a small overlap is called borderline. */
+const DEPTH=[[2,1],[3,6],[4,5]],SIDE=[[4,3],[3,2],[5,6],[6,1]],BORDERLINE=4;
+const isReceive=s=>s.name.includes('קבלה');
+function issuesOf(s){
+  const zones=zonesShown(s),by={},found=[];
+  for(const id in s.pos)if(player(id)&&zones[id])by[zones[id]]=id;
+  const label=z=>`${player(by[z]).name} (${z})`;
+  for(const z of [2,3,4])if(by[z]&&player(by[z]).role==='ליברו')
+    found.push({ids:[by[z]],text:`${label(z)} היא ליברו ונמצאת בשורה הקדמית. ליברו משחקת רק בשורה האחורית: 1, 6 או 5.`});
+  if(!isReceive(s))return found;
+  const check=(a,b,axis,text)=>{
+    if(!by[a]||!by[b])return;
+    const over=s.pos[by[a]][axis]-s.pos[by[b]][axis];
+    if(over<=0)return;
+    const near=over<=BORDERLINE;
+    found.push({ids:[by[a],by[b]],near,text:(near?'גבולי: ':'')+text});
+  };
+  for(const [front,back] of DEPTH)check(front,back,'y',by[front]&&by[back]&&
+    `${label(back)} עומדת קרוב לרשת יותר מאשר ${label(front)}. עד להגשה, מי שבעמדה ${front} צריכה להיות קרובה לרשת יותר ממי שבעמדה ${back}.`);
+  for(const [left,right] of SIDE)check(left,right,'x',by[left]&&by[right]&&
+    `${label(left)} ו${'\u200f'}${label(right)} הפוכות בצדדים. עד להגשה, מי שבעמדה ${left} צריכה להיות משמאל למי שבעמדה ${right}.`);
+  return found;
+}
+function renderIssues(){
+  const list=document.body.classList.contains('present')?[]:issuesOf(slide()),box=$('issues');
+  box.hidden=!list.length;
+  box.classList.toggle('near',list.every(i=>i.near));
+  box.replaceChildren(...list.map(i=>el('p',null,'⚠️ '+i.text)));
+  document.querySelectorAll('#court .player').forEach(t=>{
+    const own=list.filter(i=>i.ids.includes(t.dataset.id));
+    t.classList.toggle('bad',own.length>0);t.classList.toggle('near',own.length>0&&own.every(i=>i.near));
+  });
+}
 function fillCourt(court,s,prefix){
   court.replaceChildren(el('div','attack'));
   for(const z in Z){const n=el('div','zone',z);n.style.left=Z[z][0]+'%';n.style.top=Z[z][1]+'%';court.append(n)}
@@ -294,6 +344,7 @@ function renderStage(){
   $('arrow').classList.toggle('on',drawing);
   $('rotate').hidden=!!s.parent;
   $('bench').replaceChildren(...S.roster.filter(p=>!s.pos[p.id]).map(p=>token(p)));
+  renderIssues();
 }
 function renderSlides(){
   const open=slide().parent||slide().id;
@@ -309,7 +360,8 @@ function renderSlides(){
     }
     const parent=S.slides.find(p=>p.id===s.parent);
     const label=top?(folder?(s.id===open?'📂 ':'📁 '):'')+n+'. '+s.name:s.name.replace(' – '+parent.name,'');
-    t.append(m,el('div',null,label));
+    const warn=[s,...(top&&s.id!==open?S.slides.filter(c=>c.parent===s.id):[])].some(c=>issuesOf(c).length);
+    t.append(m,el('div',null,(warn?'⚠️ ':'')+label));
     t.onclick=()=>go(i);
     return t;
   }));
@@ -546,7 +598,7 @@ function present(on){
   document.body.classList.toggle('present',on);
   $('notes').readOnly=$('slideName').readOnly=on;
   if(on){drawing=false;selected=null;document.activeElement?.blur();render();document.documentElement.requestFullscreen?.().catch(()=>{})}
-  else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  else{renderIssues();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
 }
 $('present').onclick=()=>present(true);
 $('exit').onclick=()=>present(false);
@@ -573,6 +625,107 @@ function buildPrint(){
 addEventListener('beforeprint',buildPrint);
 $('printBtn').onclick=()=>window.print();
 
+/* view-only file for the team: every slide is drawn as a picture and becomes one PDF page */
+function drawPage(s,n){
+  const W=1080,M=60,C=W-2*M,font='"Segoe UI",Arial,sans-serif';
+  const cv=el('canvas'),g=cv.getContext('2d');
+  const wrap=(text,size)=>{
+    g.font=`${size}px ${font}`;
+    return text.split('\n').flatMap(line=>{
+      const out=[];let cur='';
+      for(const w of line.split(' ')){const next=cur?cur+' '+w:w;if(cur&&g.measureText(next).width>C){out.push(cur);cur=w}else cur=next}
+      return[...out,cur];
+    });
+  };
+  const bench=S.roster.filter(p=>!s.pos[p.id]).map(p=>`${p.num} ${p.name}`).join(' · ');
+  const benchLines=bench?wrap('ספסל: '+bench,32):[],notes=s.notes.trim()?wrap(s.notes.trim(),38):[];
+  const top=200,below=top+C+60;
+  cv.width=W;cv.height=Math.max(1500,below+benchLines.length*44+30+notes.length*52+80);
+  g.fillStyle='#fff';g.fillRect(0,0,W,cv.height);
+  g.direction='rtl';g.textAlign='center';g.textBaseline='middle';
+  const text=(v,x,y,size,color,bold,max)=>{g.font=`${bold?'bold ':''}${size}px ${font}`;g.fillStyle=color;g.fillText(v,x,y,max)};
+  text(S.title,W/2,58,38,'#5b6478',false,C);
+  text(s.name,W/2,124,56,'#1c2333',true,C);
+  /* net and court */
+  g.fillStyle='#1c2333';g.fillRect(M,top-26,C,26);
+  g.fillStyle='#fff';for(let x=M+6;x<M+C-8;x+=16)g.fillRect(x,top-20,10,14);
+  g.fillStyle='#f3b15f';g.fillRect(M,top,C,C);
+  g.fillStyle='#fff';g.fillRect(M,top+C/3,C,7);
+  g.strokeStyle='#b97a30';g.lineWidth=4;g.strokeRect(M,top,C,C);
+  const X=v=>M+v/100*C,Y=v=>top+v/100*C;
+  g.globalAlpha=.35;for(const z in Z)text(z,X(Z[z][0]),Y(Z[z][1]),134,'#fff',true);g.globalAlpha=1;
+  for(const a of s.arrows){
+    const x=X(a.x2),y=Y(a.y2),ang=Math.atan2(a.y2-a.y1,a.x2-a.x1);
+    g.strokeStyle=g.fillStyle='#1c2333';g.lineWidth=9;g.setLineDash([24,12]);
+    g.beginPath();g.moveTo(X(a.x1),Y(a.y1));g.lineTo(x-20*Math.cos(ang),y-20*Math.sin(ang));g.stroke();g.setLineDash([]);
+    g.beginPath();g.moveTo(x,y);
+    for(const d of [2.6,-2.6])g.lineTo(x+38*Math.cos(ang+d),y+38*Math.sin(ang+d));
+    g.fill();
+  }
+  const tag=(v,x,y,size,color,bg,bold)=>{
+    g.font=`${bold?'bold ':''}${size}px ${font}`;const w=Math.min(g.measureText(v).width,300)+20,h=size*1.35;
+    g.fillStyle=bg;g.beginPath();g.rect(x-w/2,y-h/2,w,h);g.fill();text(v,x,y+1,size,color,bold,300);
+  };
+  const zones=zonesShown(s);
+  for(const [id,c] of Object.entries(s.pos)){
+    const p=player(id);if(!p)continue;
+    const x=X(c.x),y=Y(c.y)-34;
+    g.fillStyle=colorOf(p);g.beginPath();g.arc(x,y,48,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=6;g.stroke();
+    text(zones[id]||p.num,x,y+3,46,'#fff',true);
+    tag(p.name,x,y+74,35,'#1c2333','#fff',true);
+    tag(p.role,x,y+114,26,'#fff','#1c2333');
+    if(isRotation(s)&&String(zones[id])==='1')tag('סרב',x,y+152,30,'#1c2333','#ffe14d',true);
+  }
+  let y=below;
+  for(const l of benchLines){text(l,W/2,y,32,'#5b6478',false,C);y+=44}
+  y+=30;
+  for(const l of notes){text(l,W/2,y,38,'#1c2333',false,C);y+=52}
+  text(`עמוד ${n} מתוך ${S.slides.length}`,W/2,cv.height-40,28,'#5b6478');
+  const bin=atob(cv.toDataURL('image/jpeg',.88).split(',')[1]);
+  return{w:cv.width,h:cv.height,data:Uint8Array.from(bin,c=>c.charCodeAt(0))};
+}
+/* the smallest valid PDF: one JPEG per page */
+function buildPdf(){
+  const parts=[],offsets=[];let size=0;
+  const put=v=>{const b=typeof v==='string'?new TextEncoder().encode(v):v;parts.push(b);size+=b.length};
+  const obj=(n,...body)=>{offsets[n]=size;put(n+' 0 obj\n');body.forEach(put);put('\nendobj\n')};
+  const count=S.slides.length;
+  put('%PDF-1.4\n');
+  obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+  obj(2,`<</Type/Pages/Count ${count}/Kids[${S.slides.map((_,i)=>3+i*3+' 0 R').join(' ')}]>>`);
+  S.slides.forEach((s,i)=>{
+    const n=3+i*3,p=drawPage(s,i+1),w=p.w/2,h=p.h/2,draw=`q ${w} 0 0 ${h} 0 0 cm /I Do Q`;
+    obj(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${h}]/Resources<</XObject<</I ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);
+    obj(n+1,`<</Length ${draw.length}>>\nstream\n${draw}\nendstream`);
+    obj(n+2,`<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.data.length}>>\nstream\n`,p.data,'\nendstream');
+  });
+  const start=size,total=3+count*3;
+  put(`xref\n0 ${total}\n0000000000 65535 f \n`);
+  for(let n=1;n<total;n++)put(String(offsets[n]).padStart(10,'0')+' 00000 n \n');
+  put(`trailer\n<</Size ${total}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+  const name=(S.title.replace(/[^\p{L}\p{N} _-]+/gu,' ').replace(/ +/g,' ').trim()||'מערך כדורעף')+'.pdf';
+  return new File(parts,name,{type:'application/pdf'});
+}
+function download(file){
+  const a=el('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+/* everything up to share() runs in the same tap, which phones require */
+function shareFile(){
+  const file=buildPdf();
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]}))
+    return navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError'){download(file);toast('הקובץ נשמר בהורדות – אפשר לצרף אותו בוואטסאפ')}});
+  download(file);toast('הקובץ נשמר בהורדות – אפשר לצרף אותו בוואטסאפ');
+}
+$('share').onclick=()=>{
+  const bad=S.slides.filter(s=>issuesOf(s).length);
+  if(!bad.length)return shareFile();
+  $('shareList').textContent='⚠️ יש אזהרות בשקופיות האלה:\n'+bad.map(s=>'• '+s.name).join('\n')+'\nהאזהרות לא יופיעו בקובץ.';
+  $('shareAsk').showModal();
+};
+$('shareGo').onclick=()=>{$('shareAsk').close();shareFile()};
+$('shareFix').onclick=()=>{$('shareAsk').close();go(S.slides.findIndex(s=>issuesOf(s).length))};
+
 /* save / load */
 $('save').onclick=()=>{
   const a=el('a');
@@ -583,7 +736,7 @@ $('save').onclick=()=>{
 $('load').onclick=()=>$('file').click();
 $('prev').onclick=()=>go(S.cur-1);
 $('next').onclick=()=>go(S.cur+1);
-if(window.claude)$('save').hidden=$('printBtn').hidden=true;
+if(window.claude)$('save').hidden=$('printBtn').hidden=$('share').hidden=true;
 $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;
   try{
