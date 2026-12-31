@@ -212,6 +212,11 @@ body.present #nav{display:flex}
     <p id="lslide"></p>
     <div class="net"></div>
     <div id="lcourt" class="court"></div>
+    <div id="subs" hidden>
+      <h2 id="subtitle"></h2>
+      <div id="subzones" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;direction:ltr"></div>
+      <div class="row" style="margin-top:8px"><button id="subout">חזרה לספסל</button></div>
+    </div>
     <div id="answer" role="status"></div>
     <h2>שאלות על המקום שלי</h2>
     <div id="asks"></div>
@@ -958,6 +963,37 @@ const RULES=[
  ['מה עושה כל תפקיד?','מגיש: מגיע לנגיעה השנייה ומרים את הכדור לתוקפים.\nקבלן: מקבל את הסרב ותוקף, בדרך כלל מצד שמאל.\nחוסם אמצע: חוסם במרכז ותוקף כדורים מהירים.\nמצליב: עומד בסיבוב מול המגיש ותוקף, בדרך כלל מצד ימין.\nליברו: מומחה לקבלה ולהגנה בשורה האחורית.'],
 ];
 let me=null,asked=null;
+/* a player on the bench can try any position: he takes that player's place in every rotation.
+   The lineup from the link is kept in base and is never changed */
+let base=null,replaced=null;
+const BACK=['1','5','6'];
+function applySub(){
+  const cur=S.cur;S=clone(base);S.cur=cur;
+  if(!me||!replaced)return;
+  const libero=player(me)?.role==='ליברו',zones=S.slides.map(zonesShown);
+  S.slides.forEach((s,i)=>{
+    const z=zones[i][replaced];
+    if(s.pos[me]||!s.pos[replaced]||(libero&&!BACK.includes(String(z))))return;
+    s.pos[me]=s.pos[replaced];delete s.pos[replaced];
+    s.zones={...zones[i],[me]:z};delete s.zones[replaced];
+  });
+}
+/* who holds each position on the current slide before any substitution */
+function originalByZone(){const now=S;S=base;const by=byZone(base.slides[now.cur]);S=now;return by}
+function renderSubs(){
+  const bench=!!me&&!base.slides[S.cur].pos[me];
+  $('subs').hidden=!bench;
+  if(!bench)return;
+  const by=originalByZone(),mine=zoneIn(slide(),me),libero=player(me).role==='ליברו';
+  $('subtitle').textContent=mine?'אתה במגרש. אפשר להחליף עמדה:':'אתה על הספסל. לאיזו עמדה להיכנס?';
+  $('subzones').replaceChildren(...['4','3','2','5','6','1'].filter(z=>!libero||BACK.includes(z)).map(z=>{
+    const b=el('button',z===mine?'on':'','עמדה '+z);
+    b.style.gridColumn={4:1,3:2,2:3,5:1,6:2,1:3}[z];b.disabled=!by[z];b.setAttribute('aria-pressed',z===mine);
+    b.onclick=()=>{replaced=by[z];asked=asked||'where';applySub();renderLearn()};
+    return b;
+  }));
+  $('subout').hidden=!replaced;
+}
 const topOf=s=>S.slides.find(t=>t.id===s.parent)||s;
 const zoneIn=(s,id)=>s.pos[id]?String(zonesShown(s)[id]||''):'';
 /* the rotation that follows, by the setter's zone in its name */
@@ -1014,7 +1050,7 @@ function renderLearn(){
   const s=slide(),top=topOf(s),tops=S.slides.filter(t=>!t.parent),kids=S.slides.filter(c=>c.parent===top.id);
   const button=(text,on,fn)=>{const b=el('button',on?'on':'',text);b.setAttribute('aria-pressed',on);b.onclick=fn;return b};
   $('ltitle').textContent=S.title;
-  $('who').replaceChildren(...S.roster.map(p=>button(p.name||p.num,p.id===me,()=>{me=p.id;asked=asked||'where';try{localStorage.setItem('vb-learn-me',p.name)}catch(e){}renderLearn()})));
+  $('who').replaceChildren(...S.roster.map(p=>button(p.name||p.num,p.id===me,()=>{if(me!==p.id)replaced=null;me=p.id;applySub();asked=asked||'where';try{localStorage.setItem('vb-learn-me',p.name)}catch(e){}renderLearn()})));
   $('lwhere').textContent=`סיבוב ${tops.indexOf(top)+1} מתוך ${tops.length}`;
   $('ltabs').hidden=!kids.length;
   $('ltabs').replaceChildren(...[top,...kids].map(t=>button(t===top?'סיבוב':t.name.replace(' – '+top.name,''),t===s,()=>show(t))));
@@ -1024,6 +1060,7 @@ function renderLearn(){
     const q=ASKS[asked],z=zoneIn(s,me);
     a=q[2]||z?q[1](s,z):{text:'בשקופית הזאת המקום שלך על הספסל.'};
   }else if(me)a={text:'לחצו על שאלה.'};
+  renderSubs();
   fillCourt($('lcourt'),s,'lh');
   if(a.arrow){const [f,t]=a.arrow;$('lcourt').append(arrowSvg([{x1:f.x,y1:f.y,x2:t.x,y2:t.y}],'lb','#2f4bd8'))}
   $('lcourt').querySelectorAll('.player').forEach(t=>{t.classList.toggle('me',t.dataset.id===me);t.classList.toggle('hl',!!a.ids?.includes(t.dataset.id))});
@@ -1043,6 +1080,8 @@ async function startLearn(){
   document.title=S.title+' – לוח מאמן כדורעף';
   let saved;try{saved=localStorage.getItem('vb-learn-me')}catch(e){}
   me=S.roster.find(p=>p.name===saved)?.id||null;if(me)asked='where';
+  base=clone(S);
+  $('subout').onclick=()=>{replaced=null;applySub();renderLearn()};
   $('lprev').onclick=()=>step(-1);$('lnext').onclick=()=>step(1);
   $('rules').replaceChildren(...RULES.map(([q,a])=>{const d=el('details');d.append(el('summary',null,q),el('p',null,a));return d}));
   renderLearn();
