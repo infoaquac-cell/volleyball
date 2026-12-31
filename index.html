@@ -137,6 +137,14 @@ body.present #nav{display:flex}
 }
 </style>
 <link rel="manifest" href="manifest.json">
+<!-- what WhatsApp and others show under a link to this page -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="לוח מאמן כדורעף">
+<meta property="og:description" content="מערך, רוטציה ולומדה לשחקנים. ע״י ארתור לנדה">
+<meta property="og:image" content="https://infoaquac-cell.github.io/volleyball/icon-512.png">
+<meta property="og:locale" content="he_IL">
+<meta name="description" content="לוח מאמן כדורעף: מערך, רוטציה ולומדה לשחקנים. ע״י ארתור לנדה">
+<meta name="apple-mobile-web-app-title" content="לוח מאמן">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#2f4bd8">
@@ -893,7 +901,7 @@ async function readLink(){
   return unpack(JSON.parse(new TextDecoder().decode(bytes)));
 }
 async function shareLesson(){
-  const url=await packLink(),text=`🏐 ${S.title}\nפותחים, בוחרים את השם ולומדים את המקום שלכם:\n${url}`;
+  const url=await packLink(),text=`🏐 ${S.title} | לוח מאמן כדורעף\nפותחים, בוחרים את השם ולומדים את המקום שלכם:\n${url}`;
   if(matchMedia('(pointer:coarse)').matches&&navigator.share){
     try{return await navigator.share({text})}catch(e){if(e.name==='AbortError')return}
   }
