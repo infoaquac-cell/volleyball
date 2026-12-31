@@ -75,6 +75,27 @@ body.present #notes{border:0;background:transparent;text-align:center;resize:non
 #shareAsk::backdrop{background:#0008}
 #shareAsk p{margin-bottom:12px;white-space:pre-line}
 [hidden]{display:none!important}
+#learn{display:none;max-width:520px;margin:0 auto;padding:12px;font-size:16px;line-height:1.55}
+body.learn #learn{display:block}
+body.learn header,body.learn main{display:none}
+#learn h1{font-size:21px;text-align:center}
+#learn h2{font-size:16px;margin:16px 0 8px}
+#lsub,#lslide{text-align:center;color:#5b6478}
+#lslide{font-weight:700;color:#1c2333;font-size:18px;margin:8px 0}
+#learn .row{justify-content:center}
+#learn button{min-height:44px}
+#lnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}
+#answer{margin-top:12px;padding:12px 14px;background:#fff;border:1px solid #d8dce5;border-inline-start:5px solid #2f4bd8;border-radius:10px;white-space:pre-line}
+#asks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#asks button{text-align:start}
+#rules details{background:#fff;border:1px solid #d8dce5;border-radius:10px;margin-bottom:8px}
+#rules summary{padding:11px 14px;font-weight:700;cursor:pointer}
+#rules p{padding:0 14px 12px;white-space:pre-line}
+#lcourt .player{cursor:default;touch-action:auto}
+#lcourt{touch-action:auto}
+.player.me .disc{border-color:#2f4bd8;box-shadow:0 0 0 .9cqw #2f4bd8,0 0 0 1.8cqw #fff}
+.player.me .name{background:#2f4bd8;color:#fff}
+.player.hl .disc{border-color:#ffe14d;box-shadow:0 0 0 .9cqw #ffe14d}
 #nav{display:none;justify-content:center;gap:12px;margin-top:10px}
 #nav button{padding:10px 22px;font-size:17px}
 body.present #nav{display:flex}
@@ -116,6 +137,7 @@ body.present #nav{display:flex}
   <button id="undo">↶ בטל</button>
   <button id="present">▶ מצגת</button>
   <button id="share">📤 שיתוף לקבוצה</button>
+  <button id="lesson">🎓 שליחה כלומדה</button>
   <button id="printBtn">🖨 הדפסה / PDF</button>
   <button id="save">💾 שמירה לקובץ</button>
   <button id="load">📂 טעינה מקובץ</button>
@@ -155,6 +177,24 @@ body.present #nav{display:flex}
     <p class="hint">• גוררים שחקנית לכל מקום במגרש.<br>• גרירה על שחקנית אחרת מחליפה ביניהן (כולל מהספסל).<br>• שינוי שם או מספר כאן מתעדכן בכל השקופיות.<br>• חצים במקלדת מעבירים בין שקופיות.</p>
   </aside>
 </main>
+<section id="learn">
+  <h1 id="ltitle"></h1>
+  <p id="lbad" hidden>הקישור לא שלם. בקשו מהמאמן לשלוח אותו שוב.</p>
+  <div id="lbody">
+    <h2>מי אני?</h2>
+    <div class="row" id="who"></div>
+    <div id="lnav"><button id="lprev">→ הקודם</button><span id="lwhere"></span><button id="lnext">הבא ←</button></div>
+    <div class="row" id="ltabs"></div>
+    <p id="lslide"></p>
+    <div class="net"></div>
+    <div id="lcourt" class="court"></div>
+    <div id="answer" role="status"></div>
+    <h2>שאלות על המקום שלי</h2>
+    <div id="asks"></div>
+    <h2>שאלות על החוקים</h2>
+    <div id="rules"></div>
+  </div>
+</section>
 <div id="print"></div>
 <dialog id="shareAsk">
   <p id="shareList"></p>
@@ -248,8 +288,11 @@ S=valid(S)?upgrade(S):fresh();
 let history=[],selected=null,drawing=false;
 const slide=()=>S.slides[S.cur];
 const player=id=>S.roster.find(p=>p.id===id);
+/* a lesson link opens for viewing only and never touches the lineup saved on this device */
+const LEARN=location.hash.startsWith('#l=');
 let warned=false;
 function persist(){
+  if(LEARN)return;
   try{localStorage.setItem(KEY,JSON.stringify(S))}
   catch(e){if(!warned){warned=true;toast('הדפדפן לא שומר אוטומטית – השתמשו בשמירה לקובץ')}}
 }
@@ -266,14 +309,14 @@ function token(p,zone){
   t.append(d,el('div','name',p.name),el('div','role',p.role));
   return t;
 }
-function arrowSvg(list,prefix){
+function arrowSvg(list,prefix,color='#1c2333'){
   const ns='http://www.w3.org/2000/svg';
   const svg=document.createElementNS(ns,'svg');
   svg.setAttribute('viewBox','0 0 100 100');
-  svg.innerHTML=`<defs><marker id="${prefix}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c2333"/></marker></defs>`;
+  svg.innerHTML=`<defs><marker id="${prefix}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="${color}"/></marker></defs>`;
   list.forEach(a=>{
     const l=document.createElementNS(ns,'line');
-    Object.entries({x1:a.x1,y1:a.y1,x2:a.x2,y2:a.y2,stroke:'#1c2333','stroke-width':1,'stroke-dasharray':'2.5 1.2','marker-end':`url(#${prefix})`}).forEach(([k,v])=>l.setAttribute(k,v));
+    Object.entries({x1:a.x1,y1:a.y1,x2:a.x2,y2:a.y2,stroke:color,'stroke-width':1,'stroke-dasharray':'2.5 1.2','marker-end':`url(#${prefix})`}).forEach(([k,v])=>l.setAttribute(k,v));
     svg.append(l);
   });
   return svg;
@@ -311,9 +354,9 @@ function issuesOf(s){
     found.push({ids:[by[a],by[b]],near,text:(near?'גבולי: ':'')+text});
   };
   for(const [front,back] of DEPTH)check(front,back,'y',by[front]&&by[back]&&
-    `${label(back)} עומדת קרוב לרשת יותר מאשר ${label(front)}. עד להגשה, מי שבעמדה ${front} צריכה להיות קרובה לרשת יותר ממי שבעמדה ${back}.`);
+    `${label(back)} עומדת קרוב לרשת יותר מאשר ${label(front)}. בקבלה, עד שהכדור נזרק לסרב, מי שבעמדה ${front} צריכה להיות קרובה לרשת יותר ממי שבעמדה ${back}.`);
   for(const [left,right] of SIDE)check(left,right,'x',by[left]&&by[right]&&
-    `${label(left)} ו${'\u200f'}${label(right)} הפוכות בצדדים. עד להגשה, מי שבעמדה ${left} צריכה להיות משמאל למי שבעמדה ${right}.`);
+    `${label(left)} ו${'\u200f'}${label(right)} הפוכות בצדדים. בקבלה, עד שהכדור נזרק לסרב, מי שבעמדה ${left} צריכה להיות משמאל למי שבעמדה ${right}.`);
   return found;
 }
 function renderIssues(){
@@ -604,6 +647,7 @@ $('present').onclick=()=>present(true);
 $('exit').onclick=()=>present(false);
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)present(false)});
 addEventListener('keydown',e=>{
+  if(LEARN)return;
   if(e.key==='Escape')return present(false);
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!document.body.classList.contains('present'))return;
   if(e.key==='ArrowLeft'||e.key==='PageDown'||e.key===' '){e.preventDefault();go(S.cur+1)}
@@ -717,13 +761,17 @@ function shareFile(){
     return navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError'){download(file);toast('הקובץ נשמר בהורדות – אפשר לצרף אותו בוואטסאפ')}});
   download(file);toast('הקובץ נשמר בהורדות – אפשר לצרף אותו בוואטסאפ');
 }
-$('share').onclick=()=>{
+let pending;
+function askFirst(send){
   const bad=S.slides.filter(s=>issuesOf(s).length);
-  if(!bad.length)return shareFile();
-  $('shareList').textContent='⚠️ יש אזהרות בשקופיות האלה:\n'+bad.map(s=>'• '+s.name).join('\n')+'\nהאזהרות לא יופיעו בקובץ.';
+  if(!bad.length)return send();
+  pending=send;
+  $('shareList').textContent='⚠️ יש אזהרות בשקופיות האלה:\n'+bad.map(s=>'• '+s.name).join('\n')+'\nהאזהרות לא יוצגו למי שיקבל את זה.';
   $('shareAsk').showModal();
-};
-$('shareGo').onclick=()=>{$('shareAsk').close();shareFile()};
+}
+$('share').onclick=()=>askFirst(shareFile);
+$('lesson').onclick=()=>askFirst(shareLesson);
+$('shareGo').onclick=()=>{$('shareAsk').close();pending()};
 $('shareFix').onclick=()=>{$('shareAsk').close();go(S.slides.findIndex(s=>issuesOf(s).length))};
 
 /* save / load */
@@ -736,7 +784,7 @@ $('save').onclick=()=>{
 $('load').onclick=()=>$('file').click();
 $('prev').onclick=()=>go(S.cur-1);
 $('next').onclick=()=>go(S.cur+1);
-if(window.claude)$('save').hidden=$('printBtn').hidden=$('share').hidden=true;
+if(window.claude)$('save').hidden=$('printBtn').hidden=$('share').hidden=$('lesson').hidden=true;
 $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;
   try{
@@ -746,7 +794,153 @@ $('file').onchange=async()=>{
   }catch(e){toast('הקובץ לא מתאים ללוח העמדות')}
   $('file').value='';
 };
-render();
+/* ---------- lesson: the whole lineup travels inside the link, after the #, so it is not sent to the site ---------- */
+const ROLE_LIST=Object.keys(ROLES),one=v=>Math.round(v*10)/10;
+function pack(){
+  const ids=S.roster.map(p=>p.id),tops=S.slides.map(s=>s.id);
+  return{t:S.title,r:S.roster.map(p=>[p.name,p.num,ROLE_LIST.indexOf(p.role),p.color||0]),
+    s:S.slides.map(s=>{const z=s.zones||zonesOf(s.pos);return[s.name,s.parent?tops.indexOf(s.parent):-1,s.notes||'',
+      Object.entries(s.pos).filter(([id])=>ids.includes(id)).map(([id,c])=>[ids.indexOf(id),one(c.x),one(c.y),+z[id]||0]),
+      s.arrows.map(a=>[a.x1,a.y1,a.x2,a.y2].map(one))]})};
+}
+function unpack(d){
+  const str=(v,n)=>String(v??'').slice(0,n),num=v=>clamp(Number(v)||0,0,100);
+  const roster=d.r.slice(0,40).map((p,i)=>({id:'p'+i,name:str(p[0],30),num:str(p[1],3),role:ROLE_LIST[p[2]]||'כללי',...(/^#[0-9a-f]{6}$/i.test(p[3])?{color:p[3]}:{})}));
+  const slides=d.s.slice(0,80).map((s,i)=>{
+    const pos={},zones={};
+    for(const [k,x,y,z] of s[3].slice(0,6))if(roster[k]){pos['p'+k]={x:num(x),y:num(y)};if(Z[z])zones['p'+k]=String(z)}
+    return{id:'s'+i,name:str(s[0],80),notes:str(s[2],3000),pos,zones,arrows:s[4].slice(0,60).map(a=>({x1:num(a[0]),y1:num(a[1]),x2:num(a[2]),y2:num(a[3])})),...(d.s[s[1]]&&s[1]!==i?{parent:'s'+s[1]}:{})};
+  });
+  if(!roster.length||!slides.length)throw 0;
+  return{title:str(d.t,80),cur:0,roster,slides:grouped(slides)};
+}
+const through=async(bytes,stream)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+/* first letter: z = compressed, j = plain. The closing x keeps chat apps from trimming the end of the link */
+async function packLink(){
+  let bytes=new TextEncoder().encode(JSON.stringify(pack())),kind='j';
+  if(window.CompressionStream)try{bytes=await through(bytes,new CompressionStream('deflate-raw'));kind='z'}catch(e){}
+  let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));
+  return location.href.split('#')[0]+'#l='+kind+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'x';
+}
+async function readLink(){
+  const v=location.hash.slice(3).replace(/x$/,'');
+  let bytes=Uint8Array.from(atob(v.slice(1).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  if(v[0]==='z')bytes=await through(bytes,new DecompressionStream('deflate-raw'));
+  return unpack(JSON.parse(new TextDecoder().decode(bytes)));
+}
+async function shareLesson(){
+  const url=await packLink(),text=`🏐 ${S.title}\nפותחים, בוחרים את השם ולומדים את המקום שלכם:\n${url}`;
+  if(matchMedia('(pointer:coarse)').matches&&navigator.share){
+    try{return await navigator.share({text})}catch(e){if(e.name==='AbortError')return}
+  }
+  try{await navigator.clipboard.writeText(text);toast('הקישור הועתק – אפשר להדביק אותו בקבוצה')}
+  catch(e){prompt('העתיקו את הקישור:',url)}
+}
+
+const PLACE={1:'אחורה מימין',2:'קדימה מימין',3:'קדימה באמצע',4:'קדימה משמאל',5:'אחורה משמאל',6:'אחורה באמצע'};
+const FRONT=['2','3','4'];
+const RULES=[
+ ['מה זה סיבוב, ומתי מסתובבים?','כשהיריבה מסרבת והקבוצה שלנו זוכה בנקודה, הסרב עובר אלינו וכולם זזים עמדה אחת בכיוון השעון:\n2 ← 1 ← 6 ← 5 ← 4 ← 3 ← 2\nמי שהגיעה לעמדה 1 מסרבת. אם אנחנו מסרבות וזוכות בנקודה, לא מסתובבים.'],
+ ['מה זו עבירת רוטציה?','כשהיריבה מסרבת, אנחנו חייבות לעמוד לפי סדר הסיבוב. בודקים רק מול השכנות:\n• קדימה ואחורה: 2 לפני 1, 3 לפני 6, 4 לפני 5\n• לצדדים: 4 משמאל ל-3 ו-3 משמאל ל-2, וגם 5 משמאל ל-6 ו-6 משמאל ל-1\nהשופט מסתכל על כפות הרגליים. אם יש עבירה, היריבה מקבלת נקודה וממשיכה לסרב.'],
+ ['מתי מותר לזוז מהמקום?','כשאנחנו מסרבות: מותר לעמוד בכל מקום, גם לפני הסרב. רק המסרבת חייבת להיות באזור הסרב.\nכשהיריבה מסרבת: שומרים על הסדר עד שהמסרבת זורקת את הכדור לאוויר, ואז מותר לזוז.'],
+ ['מה מותר בשורה האחורית?','מותר לקבל, להגן, למסור ולתקוף בקפיצה מאחורי קו 3 המטר.\nאסור לחסום, ואסור לתקוף מתוך אזור 3 המטר כדור שכולו מעל גובה הרשת.'],
+ ['מה מותר ואסור לליברו?','הליברו משחקת רק בשורה האחורית ולובשת חולצה בצבע אחר. החילופים שלה לא נספרים כחילופים רגילים.\nאסור לה: לסרב, לחסום או לנסות לחסום, ולתקוף כדור שכולו מעל גובה הרשת.\nאם היא מוסרת באצבעות מתוך אזור 3 המטר, אסור לתקוף את הכדור הזה מעל גובה הרשת.'],
+ ['כמה נגיעות יש לקבוצה?','עד 3 נגיעות, ואז הכדור חייב לעבור. חסימה לא נספרת.\nאסור לאותה שחקנית לגעת פעמיים ברצף, חוץ מאשר מיד אחרי חסימה. אסור גם לתפוס את הכדור או להוביל אותו.\nבנגיעה הראשונה של הקבוצה, מותר שהכדור יפגע בכמה חלקי גוף באותה תנועה.'],
+ ['מה מותר ליד הרשת?','אסור לגעת ברשת בין האנטנות בזמן פעולה על הכדור, כולל הקפיצה והנחיתה.\nמותר לדרוך על קו האמצע. אסור שכף הרגל תעבור כולה לצד של היריבה.'],
+ ['מה עושה כל תפקיד?','מגישה: מגיעה לנגיעה השנייה ומרימה את הכדור לתוקפות.\nקבלנית: מקבלת את הסרב ותוקפת, בדרך כלל מצד שמאל.\nחוסמת אמצע: חוסמת במרכז ותוקפת כדורים מהירים.\nמצליבה: עומדת בסיבוב מול המגישה ותוקפת, בדרך כלל מצד ימין.\nליברו: מומחית לקבלה ולהגנה בשורה האחורית.'],
+];
+let me=null,asked=null;
+const topOf=s=>S.slides.find(t=>t.id===s.parent)||s;
+const zoneIn=(s,id)=>s.pos[id]?String(zonesShown(s)[id]||''):'';
+/* the rotation that follows, by the setter's zone in its name */
+function following(top){
+  const m=/^מגישה ב-([1-6])$/.exec(top.name);
+  return m&&S.slides.find(s=>!s.parent&&s.name==='מגישה ב-'+NEXT[m[1]]);
+}
+function metres(a,b){
+  const dy=(b.y-a.y)*.09,dx=(b.x-a.x)*.09,part=(v,more,less)=>Math.abs(v)<.5?'':`${Math.round(Math.abs(v)*2)/2} מ׳ ${v>0?more:less}`;
+  return[part(dy,'אחורה','קדימה'),part(dx,'ימינה','שמאלה')].filter(Boolean).join(' ו-');
+}
+/* every answer: text, the players to mark, and an arrow to draw */
+const ASKS={
+  where:['איפה המקום שלי?',(s,z)=>({text:`המקום שלך: עמדה ${z}, ${PLACE[z]}.\nהעיגול הכחול מראה איפה לעמוד בפועל.`})],
+  row:['קדימה או אחורה?',(s,z)=>({text:FRONT.includes(z)?'השורה הקדמית (עמדות 4, 3, 2).\nמותר לתקוף מכל מקום בצד שלנו ולחסום ליד הרשת.':'השורה האחורית (עמדות 5, 6, 1).\nמותר לקבל ולהגן. מותר לתקוף רק בקפיצה מאחורי קו 3 המטר, ואסור לחסום.'})],
+  near:['מי לידי?',(s,z)=>{
+    const by=byZone(s),out=[],ids=[];
+    const add=(n,label)=>{if(by[n]){out.push(`${label}: ${player(by[n]).name} (${n})`);ids.push(by[n])}};
+    for(const [l,r] of SIDE){if(l==z)add(r,'מימין');if(r==z)add(l,'משמאל')}
+    for(const [f,b] of DEPTH){if(f==z)add(b,'מאחור');if(b==z)add(f,'מלפנים')}
+    return{text:'השכנות שלך בסדר הסיבוב:\n'+out.join('\n'),ids};
+  }],
+  order:['על מי לשמור בקבלה?',(s,z)=>{
+    const by=byZone(s),out=[],ids=[];
+    const add=(n,label)=>{if(by[n]){out.push(`• ${label} ${player(by[n]).name} (${n})`);ids.push(by[n])}};
+    for(const [f,b] of DEPTH){if(f==z)add(b,'קרוב לרשת יותר מאשר');if(b==z)add(f,'רחוק מהרשת יותר מאשר')}
+    for(const [l,r] of SIDE){if(l==z)add(r,'משמאל לשחקנית');if(r==z)add(l,'מימין לשחקנית')}
+    return{text:'כשהיריבה מסרבת, המקום שלך חייב להיות:\n'+out.join('\n')+'\nאחרי שהכדור נזרק לסרב מותר לזוז.',ids};
+  }],
+  next:['לאן בסיבוב הבא?',(s,z)=>{
+    const top=topOf(s),n=following(top),to=n?zoneIn(n,me):String(NEXT[z]);
+    if(!to)return{text:'בסיבוב הבא המקום שלך על הספסל, כי יש שם חילוף.'};
+    return{text:`בסיבוב הבא: עמדה ${to}, ${PLACE[to]}.`+(to==='1'?'\nזה התור שלך לסרב!':''),arrow:[s.pos[me],n&&n.pos[me]||at(to)]};
+  }],
+  serve:['מתי תורי לסרב?',s=>{
+    let t=topOf(s),z=zoneIn(t,me);const chain=!!following(t);
+    for(let k=0;k<6;k++){
+      if(z==='1')return{text:k===0?'בסיבוב הזה: כשהסרב אצלנו, תורך לסרב.':k===1?'בסיבוב הבא תורך לסרב.':`עוד ${k} סיבובים תורך לסרב.`};
+      if(chain){t=following(t);if(!t)break;z=zoneIn(t,me)}else if(z)z=String(NEXT[z]);
+    }
+    return{text:'במערך הזה אין לך תור לסרב.'};
+  },true],
+  diff:['קבלה מול הגנה',s=>{
+    const kids=S.slides.filter(c=>c.parent===topOf(s).id),a=kids.find(isReceive),b=kids.find(c=>c.name.includes('הגנה'));
+    if(!a||!b)return{text:'אין לסיבוב הזה גם קבלה וגם הגנה.'};
+    if(!a.pos[me]||!b.pos[me])return{text:!a.pos[me]&&!b.pos[me]?'בסיבוב הזה המקום שלך על הספסל.':`בסיבוב הזה המקום שלך על המגרש רק ב${a.pos[me]?'קבלה':'הגנה'}.`};
+    const d=metres(a.pos[me],b.pos[me]);
+    return d?{text:`ממקום הקבלה למקום ההגנה: ${d}.\nהחץ הכחול מראה את הדרך.`,arrow:[a.pos[me],b.pos[me]]}:{text:'כמעט אותו מקום בקבלה ובהגנה.'};
+  },true],
+  notes:['מה המאמן כתב?',s=>({text:s.notes.trim()||'אין הערה של המאמן בשקופית הזאת.'}),true],
+};
+function byZone(s){const z=zonesShown(s),by={};for(const id in s.pos)if(player(id)&&z[id])by[z[id]]=id;return by}
+function renderLearn(){
+  const s=slide(),top=topOf(s),tops=S.slides.filter(t=>!t.parent),kids=S.slides.filter(c=>c.parent===top.id);
+  const button=(text,on,fn)=>{const b=el('button',on?'on':'',text);b.setAttribute('aria-pressed',on);b.onclick=fn;return b};
+  $('ltitle').textContent=S.title;
+  $('who').replaceChildren(...S.roster.map(p=>button(p.name||p.num,p.id===me,()=>{me=p.id;asked=asked||'where';try{localStorage.setItem('vb-learn-me',p.name)}catch(e){}renderLearn()})));
+  $('lwhere').textContent=`סיבוב ${tops.indexOf(top)+1} מתוך ${tops.length}`;
+  $('ltabs').hidden=!kids.length;
+  $('ltabs').replaceChildren(...[top,...kids].map(t=>button(t===top?'סיבוב':t.name.replace(' – '+top.name,''),t===s,()=>show(t))));
+  $('lslide').textContent=s.name;
+  let a={text:'בחרו למעלה את השם שלכם, ואז לחצו על שאלה.'};
+  if(asked&&(me||asked==='notes')){
+    const q=ASKS[asked],z=zoneIn(s,me);
+    a=q[2]||z?q[1](s,z):{text:'בשקופית הזאת המקום שלך על הספסל.'};
+  }else if(me)a={text:'לחצו על שאלה.'};
+  fillCourt($('lcourt'),s,'lh');
+  if(a.arrow){const [f,t]=a.arrow;$('lcourt').append(arrowSvg([{x1:f.x,y1:f.y,x2:t.x,y2:t.y}],'lb','#2f4bd8'))}
+  $('lcourt').querySelectorAll('.player').forEach(t=>{t.classList.toggle('me',t.dataset.id===me);t.classList.toggle('hl',!!a.ids?.includes(t.dataset.id))});
+  $('answer').textContent=a.text;
+  $('asks').replaceChildren(...Object.entries(ASKS).map(([k,q])=>{const b=button(q[0],k===asked,()=>{asked=k;if(k==='diff'){const r=S.slides.find(c=>c.parent===topOf(slide()).id&&isReceive(c));if(r)S.cur=S.slides.indexOf(r)}renderLearn();$('lslide').scrollIntoView({behavior:'smooth',block:'start'})});b.dataset.q=k;return b}));
+}
+const show=s=>{S.cur=S.slides.indexOf(s);renderLearn()};
+/* moving between rotations keeps the same tab: receive stays on receive */
+function step(d){
+  const s=slide(),top=topOf(s),tops=S.slides.filter(t=>!t.parent),to=tops[(tops.indexOf(top)+d+tops.length)%tops.length];
+  const kind=s.parent&&s.name.replace(' – '+top.name,'');
+  show(kind&&S.slides.find(c=>c.parent===to.id&&c.name.startsWith(kind))||to);
+}
+async function startLearn(){
+  document.body.classList.add('learn');
+  try{S=await readLink()}catch(e){$('ltitle').textContent='לומדת כדורעף';$('lbad').hidden=false;$('lbody').hidden=true;return}
+  document.title=S.title;
+  let saved;try{saved=localStorage.getItem('vb-learn-me')}catch(e){}
+  me=S.roster.find(p=>p.name===saved)?.id||null;if(me)asked='where';
+  $('lprev').onclick=()=>step(-1);$('lnext').onclick=()=>step(1);
+  $('rules').replaceChildren(...RULES.map(([q,a])=>{const d=el('details');d.append(el('summary',null,q),el('p',null,a));return d}));
+  renderLearn();
+}
+addEventListener('hashchange',()=>location.reload());
+if(LEARN)startLearn();else render();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
