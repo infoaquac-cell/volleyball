@@ -164,6 +164,8 @@ body.present #nav{display:flex}
 <main>
   <aside class="panel">
     <h2>שקופיות</h2>
+    <label id="firstWrap" style="display:block;margin-bottom:8px;font-size:13px;font-weight:700">מתחילים עם
+      <select id="first"></select></label>
     <div id="slides"></div>
     <div class="row">
       <button id="six" title="מעבר למערך הבא">⟳ החלפה</button>
@@ -247,6 +249,15 @@ const at=z=>({x:Z[z][0],y:Z[z][1]});
 
 /* clockwise rotation: 2→1→6→5→4→3→2 */
 const NEXT={2:1,1:6,6:5,5:4,4:3,3:2};
+const ORDER='216543';
+/* the coach picks which rotation comes first; the others follow in the order of play */
+function startWith(s,z){
+  const rank=t=>(ORDER.indexOf(t.name.slice(-1))-ORDER.indexOf(z)+6)%6;
+  const tops=s.slides.filter(x=>!x.parent);
+  const sorted=[...tops.filter(isRotation).sort((a,b)=>rank(a)-rank(b)),...tops.filter(x=>!isRotation(x))];
+  s.slides=sorted.flatMap(top=>[top,...s.slides.filter(c=>c.parent===top.id)]);
+  s.first=z;s.cur=0;
+}
 /* a new user starts with six rotation folders and placeholder names */
 function fresh(){
   const roles=['מגישה','קבלנית 1','חוסמת אמצע','מצליבה','קבלנית 2','חוסמת אמצע','ליברו','כללי','כללי'];
@@ -257,7 +268,9 @@ function fresh(){
     tops.push({id:uid(),name:'מגישה ב-'+zones[roster[0].id],notes:'',arrows:[],zones,pos:Object.fromEntries(Object.entries(zones).map(([id,z])=>[id,at(z)]))});
     zones=Object.fromEntries(Object.entries(zones).map(([id,z])=>[id,String(NEXT[z])]));
   }
-  return {title:'מערך עמדות כדורעף',cur:0,roster,slides:grouped([...tops,...tops.flatMap(variants)]),ordered:true,folders:true,liberoSynced:true};
+  const made={title:'מערך עמדות כדורעף',cur:0,roster,slides:grouped([...tops,...tops.flatMap(variants)]),ordered:true,folders:true,liberoSynced:true};
+  startWith(made,'1');
+  return made;
 }
 const valid=s=>s&&Array.isArray(s.roster)&&Array.isArray(s.slides)&&s.slides.length>0;
 /* spots used by the earlier ready-made receive and defence slides, to tell whether one was moved since */
@@ -322,6 +335,8 @@ function upgrade(s){
     for(const id in sl.pos)if(Z[zones[id]])sl.pos[id]=at(zones[id]);
     sl.arrows=[];
   });
+  /* once: lineups open with the setter in zone 1 until the coach picks another */
+  if(!s.first)startWith(s,'1');
   return s;
 }
 let S;
@@ -496,8 +511,15 @@ function render(){
   $('title').value=S.title;
   $('slideName').value=nameOf(slide());
   $('notes').value=slide().notes;
-  renderSlides();renderStage();renderRoster();
+  renderFirst();renderSlides();renderStage();renderRoster();
 }
+function renderFirst(){
+  const tops=S.slides.filter(isRotation),has=z=>tops.some(t=>t.name.endsWith(z));
+  $('firstWrap').hidden=!tops.length;
+  $('first').replaceChildren(...[1,2,3,4,5,6].filter(has).map(z=>new Option('מגיש ב-'+z,z)));
+  if(tops.length)$('first').value=tops[0].name.slice(-1);
+}
+$('first').onchange=()=>change(()=>startWith(S,$('first').value));
 function select(id){
   selected=id;
   document.querySelectorAll('.pl,.player').forEach(e=>e.classList.toggle('sel',e.dataset.id===id));
@@ -683,7 +705,7 @@ $('six').onclick=()=>{
     /* rotations that already have a slide are left as they are */
     const missing=made.filter(m=>!S.slides.some(s=>s.name===m.name));
     S.slides=grouped([...missing,...missing.flatMap(variants),...S.slides]);
-    S.cur=0;S.ordered=S.folders=true;
+    startWith(S,S.first||'1');S.ordered=S.folders=true;
     toast(missing.length?`נוספו ${missing.length} תיקיות סיבוב`:'כל הסיבובים כבר קיימים – כדי ליצור מחדש, מוחקים אותם קודם');
   });
 };
