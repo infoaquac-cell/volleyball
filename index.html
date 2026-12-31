@@ -928,25 +928,68 @@ function unpack(d){
   return{title:str(d.t,80),cur:0,roster,slides:grouped(slides)};
 }
 const through=async(bytes,stream)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-/* first letter: z = compressed, j = plain. The closing x keeps chat apps from trimming the end of the link */
+/* short form of pack(): bytes instead of text. Hebrew letters take one byte, regular spots and
+   unchanged receive or defence slides are not spelled out. */
+const SPOT=/^מגישה ב-([1-6])$/;
+function encode(d){
+  const out=[],byte=v=>out.push(v&255);
+  const text=v=>{const b=[];for(const ch of String(v)){const c=ch.codePointAt(0);
+    if(c<128)b.push(c);else if(c>=0x590&&c<0x600)b.push(c-0x510);else b.push(255,c>>16,c>>8&255,c&255)}
+    byte(b.length>>8);byte(b.length);out.push(...b)};
+  text(d.t);byte(d.r.length);
+  for(const [name,num,role,color] of d.r){text(name);text(num);byte((role&127)|(color?128:0));if(color)for(const i of[1,3,5])byte(parseInt(color.slice(i,i+2),16))}
+  byte(d.s.length);
+  d.s.forEach(([name,parent,notes,pos,arrows])=>{
+    const top=d.s[parent],spot=SPOT.exec(name);
+    const kind=spot?1:top&&name==='קבלה – '+top[0]?2:top&&name==='הגנה – '+top[0]?3:0;
+    const same=!!top&&JSON.stringify(top[3])===JSON.stringify(pos);
+    byte(kind|(same?4:0)|(notes?8:0)|(arrows.length?16:0));byte(parent<0?255:parent);
+    if(kind===1)byte(+spot[1]);else if(!kind)text(name);
+    if(notes)text(notes);
+    if(!same){byte(pos.length);for(const [k,x,y,z] of pos){
+      const regular=Z[z]&&Math.round(x)===Z[z][0]&&Math.round(y)===Z[z][1];
+      byte(k|(regular?128:0));byte(z);if(!regular){byte(Math.round(x));byte(Math.round(y))}}}
+    if(arrows.length){byte(arrows.length);arrows.forEach(a=>a.forEach(v=>byte(Math.round(v))))}
+  });
+  return new Uint8Array(out);
+}
+function decode(bytes){
+  let i=0;
+  const byte=()=>{if(i>=bytes.length)throw 0;return bytes[i++]};
+  const text=()=>{const end=byte()*256+byte()+i;let v='';while(i<end){const c=byte();
+    v+=String.fromCodePoint(c<128?c:c<255?c+0x510:byte()*65536+byte()*256+byte())}return v};
+  const list=(n,fn)=>Array.from({length:n},fn);
+  const t=text(),r=list(byte(),()=>{const name=text(),num=text(),f=byte();
+    return[name,num,f&127,f&128?'#'+list(3,()=>byte().toString(16).padStart(2,'0')).join(''):0]});
+  const s=[];
+  for(let n=byte();n>0;n--){
+    const f=byte(),p=byte(),parent=p===255?-1:p,top=s[parent],kind=f&3;
+    const name=kind===1?'מגישה ב-'+byte():kind===2?'קבלה – '+top[0]:kind===3?'הגנה – '+top[0]:text();
+    const notes=f&8?text():'';
+    const pos=f&4?top[3]:list(byte(),()=>{const k=byte(),z=byte(),id=k&127;return k&128?[id,...Z[z],z]:[id,byte(),byte(),z]});
+    s.push([name,parent,notes,pos,f&16?list(byte(),()=>list(4,byte)):[]]);
+  }
+  return{t,r,s};
+}
+/* first letter: b = compressed bytes, a = plain bytes; z and j are links sent before. The closing x keeps chat apps from trimming the end of the link */
 async function packLink(){
-  let bytes=new TextEncoder().encode(JSON.stringify(pack())),kind='j';
-  if(window.CompressionStream)try{bytes=await through(bytes,new CompressionStream('deflate-raw'));kind='z'}catch(e){}
+  let bytes=encode(pack()),kind='a';
+  if(window.CompressionStream)try{const small=await through(bytes,new CompressionStream('deflate-raw'));if(small.length<bytes.length){bytes=small;kind='b'}}catch(e){}
   let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));
   return location.href.split('#')[0]+'#l='+kind+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'x';
 }
 async function readLink(){
   const v=location.hash.slice(3).replace(/x$/,'');
   let bytes=Uint8Array.from(atob(v.slice(1).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-  if(v[0]==='z')bytes=await through(bytes,new DecompressionStream('deflate-raw'));
-  return unpack(JSON.parse(new TextDecoder().decode(bytes)));
+  if(v[0]==='z'||v[0]==='b')bytes=await through(bytes,new DecompressionStream('deflate-raw'));
+  return unpack(v[0]==='a'||v[0]==='b'?decode(bytes):JSON.parse(new TextDecoder().decode(bytes)));
 }
 async function shareLesson(){
-  const url=await packLink(),text=`🏐 ${S.title} | לוח מאמן כדורעף\nפותחים, בוחרים את השם ולומדים את המקום שלכם:\n${url}`;
+  const url=await packLink(),text=`🏐 לומדה:\n${url}`;
   if(matchMedia('(pointer:coarse)').matches&&navigator.share){
     try{return await navigator.share({text})}catch(e){if(e.name==='AbortError')return}
   }
-  try{await navigator.clipboard.writeText(text);toast('הקישור הועתק – אפשר להדביק אותו בקבוצה')}
+  try{await navigator.clipboard.writeText(url);toast('הקישור הועתק – אפשר להדביק אותו בקבוצה')}
   catch(e){prompt('העתיקו את הקישור:',url)}
 }
 
