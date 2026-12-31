@@ -71,9 +71,10 @@ body.present #notes{border:0;background:transparent;text-align:center;resize:non
 #issues p+p{margin-top:6px}
 .player.bad .disc{border-color:#d62828;box-shadow:0 0 0 .9cqw #d62828}
 .player.bad.near .disc{border-color:#ffc400;box-shadow:0 0 0 .9cqw #d99a00}
-#shareAsk{margin:auto;width:min(92vw,400px);border:0;border-radius:12px;padding:16px;line-height:1.5}
-#shareAsk::backdrop{background:#0008}
-#shareAsk p{margin-bottom:12px;white-space:pre-line}
+#teamAsk .row button{flex:1;padding:14px;font-size:18px;font-weight:700}
+#shareAsk,#teamAsk{margin:auto;width:min(92vw,400px);border:0;border-radius:12px;padding:16px;line-height:1.5}
+#shareAsk::backdrop,#teamAsk::backdrop{background:#0008}
+#shareAsk p,#teamAsk p{margin-bottom:12px;white-space:pre-line}
 [hidden]{display:none!important}
 #learn{display:none;max-width:520px;margin:0 auto;padding:12px;font-size:16px;line-height:1.55}
 body.learn #learn{display:block}
@@ -133,6 +134,7 @@ body.present #nav{display:flex}
 <body>
 <header>
   <input id="title" aria-label="שם הקבוצה">
+  <button id="team" title="קבוצת בנים או בנות"></button>
   <span class="sep"></span>
   <button id="undo">↶ בטל</button>
   <button id="present">▶ מצגת</button>
@@ -168,13 +170,16 @@ body.present #nav{display:flex}
     <div id="issues" role="status" hidden></div>
     <div id="benchWrap"><h2>ספסל</h2><div id="bench"></div></div>
     <div id="nav"><button id="prev">→ הקודם</button><button id="next">הבא ←</button></div>
-    <textarea id="notes" placeholder="הערות לשקופית (הנחיות לשחקניות)"></textarea>
+    <textarea id="notes" data-hint="הערות לשקופית (הנחיות {לשחקניות|לשחקנים})"></textarea>
   </section>
   <aside class="panel">
-    <h2>שחקניות (שם, מספר, תפקיד)</h2>
+    <h2 data-say="{שחקניות|שחקנים} (שם, מספר, תפקיד)"></h2>
     <div id="roster"></div>
-    <button id="add">+ הוספת שחקנית</button>
-    <p class="hint">• גוררים שחקנית לכל מקום במגרש.<br>• גרירה על שחקנית אחרת מחליפה ביניהן (כולל מהספסל).<br>• שינוי שם או מספר כאן מתעדכן בכל השקופיות.<br>• חצים במקלדת מעבירים בין שקופיות.</p>
+    <button id="add" data-say="+ הוספת {שחקנית|שחקן}"></button>
+    <p class="hint" style="white-space:pre-line" data-say="• גוררים {שחקנית|שחקן} לכל מקום במגרש.
+• גרירה על {שחקנית אחרת|שחקן אחר} מחליפה {ביניהן|ביניהם} (כולל מהספסל).
+• שינוי שם או מספר כאן מתעדכן בכל השקופיות.
+• חצים במקלדת מעבירים בין שקופיות."></p>
   </aside>
 </main>
 <section id="learn">
@@ -196,6 +201,11 @@ body.present #nav{display:flex}
   </div>
 </section>
 <div id="print"></div>
+<dialog id="teamAsk" aria-labelledby="teamQ">
+  <p id="teamQ"><b>לאיזו קבוצה המערך?</b>
+כל הטקסטים, האזהרות והלומדה יתאימו לבחירה. אפשר לשנות אחר כך בכפתור למעלה.</p>
+  <div class="row"><button data-g="f">בנות</button><button data-g="m">בנים</button></div>
+</dialog>
 <dialog id="shareAsk">
   <p id="shareList"></p>
   <div class="row"><button id="shareGo" class="on">לשתף בכל זאת</button><button id="shareFix">לחזור ולתקן</button></div>
@@ -286,6 +296,30 @@ let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=valid(S)?upgrade(S):fresh();
 let history=[],selected=null,drawing=false;
+/* S.gender: 'f' girls, 'm' boys, missing until the coach chooses. Texts are written {girls|boys}.
+   Roles and rotation names are stored in one fixed form, which the logic relies on, and only shown by gender. */
+const boys=()=>S.gender==='m';
+const say=v=>v.replace(/\{([^{}|]*)\|([^{}|]*)\}/g,(_,f,m)=>boys()?m:f);
+const ROLE_BOYS={'מגישה':'מגיש','מצליבה':'מצליב','קבלנית 1':'קבלן 1','קבלנית 2':'קבלן 2','חוסמת אמצע':'חוסם אמצע'};
+const roleOf=r=>boys()&&ROLE_BOYS[r]||r;
+const nameOf=s=>boys()?s.name.replace(/(^| )מגישה ב-(?=[1-6])/g,'$1מגיש ב-'):s.name;
+const storedName=v=>v.replace(/(^| )מגיש ב-(?=[1-6])/g,'$1מגישה ב-');
+function renderTexts(){
+  document.querySelectorAll('[data-say]').forEach(e=>e.textContent=say(e.dataset.say));
+  $('notes').placeholder=say($('notes').dataset.hint);
+  $('team').textContent=boys()?'👥 בנים':'👥 בנות';
+}
+function setGender(g){
+  S.gender=g;
+  /* names nobody has filled in yet follow the choice; names the coach typed are never touched */
+  S.roster.forEach(p=>{
+    const m=/^(?:שחקנית|שחקן) (\d+)$/.exec(p.name);
+    if(m)p.name=say('{שחקנית|שחקן} ')+m[1];
+    else if(/^(שחקנית חדשה|שחקן חדש)$/.test(p.name))p.name=say('{שחקנית חדשה|שחקן חדש}');
+  });
+  history=[];persist();render();
+}
+const askGender=()=>{if(!$('teamAsk').open)$('teamAsk').showModal()};
 const slide=()=>S.slides[S.cur];
 const player=id=>S.roster.find(p=>p.id===id);
 /* a lesson link opens for viewing only and never touches the lineup saved on this device */
@@ -306,7 +340,7 @@ function token(p,zone){
   const t=el('div','player'+(p.id===selected?' sel':''));
   t.dataset.id=p.id;
   const d=el('div','disc',zone||p.num);d.style.background=colorOf(p);
-  t.append(d,el('div','name',p.name),el('div','role',p.role));
+  t.append(d,el('div','name',p.name),el('div','role',roleOf(p.role)));
   return t;
 }
 function arrowSvg(list,prefix,color='#1c2333'){
@@ -344,7 +378,7 @@ function issuesOf(s){
   for(const id in s.pos)if(player(id)&&zones[id])by[zones[id]]=id;
   const label=z=>`${player(by[z]).name} (${z})`;
   for(const z of [2,3,4])if(by[z]&&player(by[z]).role==='ליברו')
-    found.push({ids:[by[z]],text:`${label(z)} היא ליברו ונמצאת בשורה הקדמית. ליברו משחקת רק בשורה האחורית: 1, 6 או 5.`});
+    found.push({ids:[by[z]],text:`${label(z)} ${say('{היא ליברו ונמצאת|הוא ליברו ונמצא}')} בשורה הקדמית. ליברו ${say('{משחקת|משחק}')} רק בשורה האחורית: 1, 6 או 5.`});
   if(!isReceive(s))return found;
   const check=(a,b,axis,text)=>{
     if(!by[a]||!by[b])return;
@@ -354,9 +388,9 @@ function issuesOf(s){
     found.push({ids:[by[a],by[b]],near,text:(near?'גבולי: ':'')+text});
   };
   for(const [front,back] of DEPTH)check(front,back,'y',by[front]&&by[back]&&
-    `${label(back)} עומדת קרוב לרשת יותר מאשר ${label(front)}. בקבלה, עד שהכדור נזרק לסרב, מי שבעמדה ${front} צריכה להיות קרובה לרשת יותר ממי שבעמדה ${back}.`);
+    `${label(back)} ${say('{עומדת|עומד}')} קרוב לרשת יותר מאשר ${label(front)}. בקבלה, עד שהכדור נזרק לסרב, מי שבעמדה ${front} ${say('{צריכה להיות קרובה|צריך להיות קרוב}')} לרשת יותר ממי שבעמדה ${back}.`);
   for(const [left,right] of SIDE)check(left,right,'x',by[left]&&by[right]&&
-    `${label(left)} ו${'\u200f'}${label(right)} הפוכות בצדדים. בקבלה, עד שהכדור נזרק לסרב, מי שבעמדה ${left} צריכה להיות משמאל למי שבעמדה ${right}.`);
+    `${label(left)} ו${'\u200f'}${label(right)} ${say('{הפוכות|הפוכים}')} בצדדים. בקבלה, עד שהכדור נזרק לסרב, מי שבעמדה ${left} ${say('{צריכה|צריך}')} להיות משמאל למי שבעמדה ${right}.`);
   return found;
 }
 function renderIssues(){
@@ -402,7 +436,7 @@ function renderSlides(){
       const d=el('i');d.style.left=c.x+'%';d.style.top=c.y+'%';d.style.background=colorOf(player(id));m.append(d);
     }
     const parent=S.slides.find(p=>p.id===s.parent);
-    const label=top?(folder?(s.id===open?'📂 ':'📁 '):'')+n+'. '+s.name:s.name.replace(' – '+parent.name,'');
+    const label=top?(folder?(s.id===open?'📂 ':'📁 '):'')+n+'. '+nameOf(s):s.name.replace(' – '+parent.name,'');
     const warn=[s,...(top&&s.id!==open?S.slides.filter(c=>c.parent===s.id):[])].some(c=>issuesOf(c).length);
     t.append(m,el('div',null,(warn?'⚠️ ':'')+label));
     t.onclick=()=>go(i);
@@ -412,27 +446,28 @@ function renderSlides(){
 function renderRoster(){
   $('roster').replaceChildren(...S.roster.map(p=>{
     const row=el('div','pl'+(p.id===selected?' sel':''));row.dataset.id=p.id;
-    const dot=el('input','dot');dot.type='color';dot.value=colorOf(p);dot.title='צבע השחקנית';dot.setAttribute('aria-label','צבע');
+    const dot=el('input','dot');dot.type='color';dot.value=colorOf(p);dot.title=say('צבע {השחקנית|השחקן}');dot.setAttribute('aria-label','צבע');
     dot.onchange=()=>change(()=>p.color=dot.value);
     const num=el('input');num.value=p.num;num.maxLength=3;num.inputMode='numeric';num.setAttribute('aria-label','מספר');
     const name=el('input');name.value=p.name;name.maxLength=30;name.setAttribute('aria-label','שם');
     const role=el('select');role.setAttribute('aria-label','תפקיד');
-    Object.keys(ROLES).forEach(r=>role.add(new Option(r,r,false,r===p.role)));
-    const x=el('button',null,'✕');x.title='הסרת שחקנית';
+    Object.keys(ROLES).forEach(r=>role.add(new Option(roleOf(r),r,false,r===p.role)));
+    const x=el('button',null,'✕');x.title=say('הסרת {שחקנית|שחקן}');
     for(const [input,key] of [[num,'num'],[name,'name']]){
       let saved=false;
       input.onfocus=()=>{saved=false;select(p.id)};
       input.oninput=()=>{if(!saved){remember();saved=true}p[key]=input.value;persist();renderStage()};
     }
     role.onchange=()=>change(()=>p.role=role.value);
-    x.onclick=()=>{change(()=>{S.roster=S.roster.filter(q=>q.id!==p.id);S.slides.forEach(s=>delete s.pos[p.id])});toast('השחקנית הוסרה – אפשר להחזיר עם "בטל"')};
+    x.onclick=()=>{change(()=>{S.roster=S.roster.filter(q=>q.id!==p.id);S.slides.forEach(s=>delete s.pos[p.id])});toast(say('{השחקנית הוסרה|השחקן הוסר} – אפשר להחזיר עם "בטל"'))};
     row.append(dot,num,name,role,x);
     return row;
   }));
 }
 function render(){
   $('title').value=S.title;
-  $('slideName').value=slide().name;
+  $('slideName').value=nameOf(slide());
+  renderTexts();
   $('notes').value=slide().notes;
   renderSlides();renderStage();renderRoster();
 }
@@ -443,7 +478,7 @@ function select(id){
 function go(i){S.cur=Math.max(0,Math.min(S.slides.length-1,i));persist();render()}
 
 /* text fields */
-for(const [id,apply] of [['title',v=>S.title=v],['slideName',v=>{const s=slide();S.slides.forEach(c=>{if(c.parent===s.id)c.name=c.name.replace(' – '+s.name,' – '+v)});s.name=v}],['notes',v=>slide().notes=v]]){
+for(const [id,apply] of [['title',v=>S.title=v],['slideName',v=>{v=storedName(v);const s=slide();S.slides.forEach(c=>{if(c.parent===s.id)c.name=c.name.replace(' – '+s.name,' – '+v)});s.name=v}],['notes',v=>slide().notes=v]]){
   let saved=false;
   $(id).onfocus=()=>saved=false;
   $(id).oninput=()=>{if(!saved){remember();saved=true}apply($(id).value);persist();if(id==='slideName')renderSlides()};
@@ -520,7 +555,7 @@ function drop(id,e){
     });
   }
   if(p.inside){
-    if(!from&&Object.keys(s.pos).length>=6){toast('כבר יש 6 על המגרש – יש לגרור את המחליפה על השחקנית שיוצאת');return renderStage()}
+    if(!from&&Object.keys(s.pos).length>=6){toast(say('כבר יש 6 על המגרש – יש לגרור את {המחליפה על השחקנית שיוצאת|המחליף על השחקן שיוצא}'));return renderStage()}
     return apply(()=>{
       s.pos[id]={x:clamp(p.x,6,94),y:clamp(p.y,7,91)};
       if(s.zones&&!s.zones[id]){const free=Object.keys(Z).find(z=>!Object.values(s.zones).includes(z));if(free)s.zones[id]=free}
@@ -591,7 +626,7 @@ $('six').onclick=()=>{
   }
   const zones=slide().zones||zonesOf(slide().pos);
   const setter=Object.keys(zones).find(id=>player(id)?.role==='מגישה');
-  if(Object.keys(zones).length!==6||!setter)return toast('צריך שקופית עם 6 שחקניות על המגרש, ואחת מהן מגישה');
+  if(Object.keys(zones).length!==6||!setter)return toast(say('צריך שקופית עם 6 {שחקניות על המגרש, ואחת מהן מגישה|שחקנים על המגרש, ואחד מהם מגיש}'));
   change(()=>{
     const made=[];
     let current={...zones};
@@ -631,9 +666,9 @@ $('up').onclick=()=>shift(-1);
 $('down').onclick=()=>shift(1);
 $('add').onclick=()=>change(()=>{
   const used=S.roster.map(p=>+p.num||0);
-  S.roster.push({id:uid(),name:'שחקנית חדשה',num:String(Math.max(0,...used)+1),role:'כללי'});
+  S.roster.push({id:uid(),name:say('{שחקנית חדשה|שחקן חדש}'),num:String(Math.max(0,...used)+1),role:'כללי'});
 });
-function undo(){if(!history.length)return toast('אין מה לבטל');S=JSON.parse(history.pop());persist();render()}
+function undo(){if(!history.length)return toast('אין מה לבטל');const g=S.gender;S=JSON.parse(history.pop());S.gender=g;persist();render()}
 $('undo').onclick=undo;
 
 /* presentation */
@@ -662,7 +697,7 @@ function buildPrint(){
     const page=el('div','page'),court=el('div','court');
     fillCourt(court,s,'pr'+i);
     const bench=S.roster.filter(p=>!s.pos[p.id]).map(p=>`${p.num} ${p.name}`).join(' · ');
-    page.append(el('h1',null,`${S.title} – ${s.name}`),el('div','net'),court,el('p',null,bench?'ספסל: '+bench:''),el('p',null,s.notes));
+    page.append(el('h1',null,`${S.title} – ${nameOf(s)}`),el('div','net'),court,el('p',null,bench?'ספסל: '+bench:''),el('p',null,s.notes));
     return page;
   }));
 }
@@ -689,7 +724,7 @@ function drawPage(s,n){
   g.direction='rtl';g.textAlign='center';g.textBaseline='middle';
   const text=(v,x,y,size,color,bold,max)=>{g.font=`${bold?'bold ':''}${size}px ${font}`;g.fillStyle=color;g.fillText(v,x,y,max)};
   text(S.title,W/2,58,38,'#5b6478',false,C);
-  text(s.name,W/2,124,56,'#1c2333',true,C);
+  text(nameOf(s),W/2,124,56,'#1c2333',true,C);
   /* net and court */
   g.fillStyle='#1c2333';g.fillRect(M,top-26,C,26);
   g.fillStyle='#fff';for(let x=M+6;x<M+C-8;x+=16)g.fillRect(x,top-20,10,14);
@@ -717,7 +752,7 @@ function drawPage(s,n){
     g.fillStyle=colorOf(p);g.beginPath();g.arc(x,y,48,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=6;g.stroke();
     text(zones[id]||p.num,x,y+3,46,'#fff',true);
     tag(p.name,x,y+74,35,'#1c2333','#fff',true);
-    tag(p.role,x,y+114,26,'#fff','#1c2333');
+    tag(roleOf(p.role),x,y+114,26,'#fff','#1c2333');
     if(isRotation(s)&&String(zones[id])==='1')tag('סרב',x,y+152,30,'#1c2333','#ffe14d',true);
   }
   let y=below;
@@ -766,7 +801,7 @@ function askFirst(send){
   const bad=S.slides.filter(s=>issuesOf(s).length);
   if(!bad.length)return send();
   pending=send;
-  $('shareList').textContent='⚠️ יש אזהרות בשקופיות האלה:\n'+bad.map(s=>'• '+s.name).join('\n')+'\nהאזהרות לא יוצגו למי שיקבל את זה.';
+  $('shareList').textContent='⚠️ יש אזהרות בשקופיות האלה:\n'+bad.map(s=>'• '+nameOf(s)).join('\n')+'\nהאזהרות לא יוצגו למי שיקבל את זה.';
   $('shareAsk').showModal();
 }
 $('share').onclick=()=>askFirst(shareFile);
@@ -790,7 +825,8 @@ $('file').onchange=async()=>{
   try{
     const data=JSON.parse(await f.text());
     if(!valid(data)||!data.slides.every(s=>s.pos&&Array.isArray(s.arrows)))throw 0;
-    change(()=>{S=upgrade(data);S.cur=0});toast('המערך נטען');
+    const g=S.gender;change(()=>{S=upgrade(data);S.cur=0});toast('המערך נטען');
+    if(!S.gender){S.gender=g;askGender()}
   }catch(e){toast('הקובץ לא מתאים ללוח העמדות')}
   $('file').value='';
 };
@@ -798,7 +834,7 @@ $('file').onchange=async()=>{
 const ROLE_LIST=Object.keys(ROLES),one=v=>Math.round(v*10)/10;
 function pack(){
   const ids=S.roster.map(p=>p.id),tops=S.slides.map(s=>s.id);
-  return{t:S.title,r:S.roster.map(p=>[p.name,p.num,ROLE_LIST.indexOf(p.role),p.color||0]),
+  return{t:S.title,g:S.gender,r:S.roster.map(p=>[p.name,p.num,ROLE_LIST.indexOf(p.role),p.color||0]),
     s:S.slides.map(s=>{const z=s.zones||zonesOf(s.pos);return[s.name,s.parent?tops.indexOf(s.parent):-1,s.notes||'',
       Object.entries(s.pos).filter(([id])=>ids.includes(id)).map(([id,c])=>[ids.indexOf(id),one(c.x),one(c.y),+z[id]||0]),
       s.arrows.map(a=>[a.x1,a.y1,a.x2,a.y2].map(one))]})};
@@ -812,7 +848,7 @@ function unpack(d){
     return{id:'s'+i,name:str(s[0],80),notes:str(s[2],3000),pos,zones,arrows:s[4].slice(0,60).map(a=>({x1:num(a[0]),y1:num(a[1]),x2:num(a[2]),y2:num(a[3])})),...(d.s[s[1]]&&s[1]!==i?{parent:'s'+s[1]}:{})};
   });
   if(!roster.length||!slides.length)throw 0;
-  return{title:str(d.t,80),cur:0,roster,slides:grouped(slides)};
+  return{title:str(d.t,80),gender:d.g==='m'?'m':'f',cur:0,roster,slides:grouped(slides)};
 }
 const through=async(bytes,stream)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 /* first letter: z = compressed, j = plain. The closing x keeps chat apps from trimming the end of the link */
@@ -840,14 +876,14 @@ async function shareLesson(){
 const PLACE={1:'אחורה מימין',2:'קדימה מימין',3:'קדימה באמצע',4:'קדימה משמאל',5:'אחורה משמאל',6:'אחורה באמצע'};
 const FRONT=['2','3','4'];
 const RULES=[
- ['מה זה סיבוב, ומתי מסתובבים?','כשהיריבה מסרבת והקבוצה שלנו זוכה בנקודה, הסרב עובר אלינו וכולם זזים עמדה אחת בכיוון השעון:\n2 ← 1 ← 6 ← 5 ← 4 ← 3 ← 2\nמי שהגיעה לעמדה 1 מסרבת. אם אנחנו מסרבות וזוכות בנקודה, לא מסתובבים.'],
- ['מה זו עבירת רוטציה?','כשהיריבה מסרבת, אנחנו חייבות לעמוד לפי סדר הסיבוב. בודקים רק מול השכנות:\n• קדימה ואחורה: 2 לפני 1, 3 לפני 6, 4 לפני 5\n• לצדדים: 4 משמאל ל-3 ו-3 משמאל ל-2, וגם 5 משמאל ל-6 ו-6 משמאל ל-1\nהשופט מסתכל על כפות הרגליים. אם יש עבירה, היריבה מקבלת נקודה וממשיכה לסרב.'],
- ['מתי מותר לזוז מהמקום?','כשאנחנו מסרבות: מותר לעמוד בכל מקום, גם לפני הסרב. רק המסרבת חייבת להיות באזור הסרב.\nכשהיריבה מסרבת: שומרים על הסדר עד שהמסרבת זורקת את הכדור לאוויר, ואז מותר לזוז.'],
+ ['מה זה סיבוב, ומתי מסתובבים?','כשהיריבה מסרבת והקבוצה שלנו זוכה בנקודה, הסרב עובר אלינו וכולם זזים עמדה אחת בכיוון השעון:\n2 ← 1 ← 6 ← 5 ← 4 ← 3 ← 2\nמי {שהגיעה לעמדה 1 מסרבת|שהגיע לעמדה 1 מסרב}. אם אנחנו {מסרבות וזוכות|מסרבים וזוכים} בנקודה, לא מסתובבים.'],
+ ['מה זו עבירת רוטציה?','כשהיריבה מסרבת, אנחנו {חייבות|חייבים} לעמוד לפי סדר הסיבוב. בודקים רק מול {השכנות|השכנים}:\n• קדימה ואחורה: 2 לפני 1, 3 לפני 6, 4 לפני 5\n• לצדדים: 4 משמאל ל-3 ו-3 משמאל ל-2, וגם 5 משמאל ל-6 ו-6 משמאל ל-1\nהשופט מסתכל על כפות הרגליים. אם יש עבירה, היריבה מקבלת נקודה וממשיכה לסרב.'],
+ ['מתי מותר לזוז מהמקום?','כשאנחנו {מסרבות|מסרבים}: מותר לעמוד בכל מקום, גם לפני הסרב. רק {המסרבת חייבת|המסרב חייב} להיות באזור הסרב.\nכשהיריבה מסרבת: שומרים על הסדר עד {שהמסרבת זורקת|שהמסרב זורק} את הכדור לאוויר, ואז מותר לזוז.'],
  ['מה מותר בשורה האחורית?','מותר לקבל, להגן, למסור ולתקוף בקפיצה מאחורי קו 3 המטר.\nאסור לחסום, ואסור לתקוף מתוך אזור 3 המטר כדור שכולו מעל גובה הרשת.'],
- ['מה מותר ואסור לליברו?','הליברו משחקת רק בשורה האחורית ולובשת חולצה בצבע אחר. החילופים שלה לא נספרים כחילופים רגילים.\nאסור לה: לסרב, לחסום או לנסות לחסום, ולתקוף כדור שכולו מעל גובה הרשת.\nאם היא מוסרת באצבעות מתוך אזור 3 המטר, אסור לתקוף את הכדור הזה מעל גובה הרשת.'],
- ['כמה נגיעות יש לקבוצה?','עד 3 נגיעות, ואז הכדור חייב לעבור. חסימה לא נספרת.\nאסור לאותה שחקנית לגעת פעמיים ברצף, חוץ מאשר מיד אחרי חסימה. אסור גם לתפוס את הכדור או להוביל אותו.\nבנגיעה הראשונה של הקבוצה, מותר שהכדור יפגע בכמה חלקי גוף באותה תנועה.'],
+ ['מה מותר ואסור לליברו?','הליברו {משחקת|משחק} רק בשורה האחורית {ולובשת|ולובש} חולצה בצבע אחר. החילופים {שלה|שלו} לא נספרים כחילופים רגילים.\nאסור {לה|לו}: לסרב, לחסום או לנסות לחסום, ולתקוף כדור שכולו מעל גובה הרשת.\nאם {היא מוסרת|הוא מוסר} באצבעות מתוך אזור 3 המטר, אסור לתקוף את הכדור הזה מעל גובה הרשת.'],
+ ['כמה נגיעות יש לקבוצה?','עד 3 נגיעות, ואז הכדור חייב לעבור. חסימה לא נספרת.\nאסור {לאותה שחקנית|לאותו שחקן} לגעת פעמיים ברצף, חוץ מאשר מיד אחרי חסימה. אסור גם לתפוס את הכדור או להוביל אותו.\nבנגיעה הראשונה של הקבוצה, מותר שהכדור יפגע בכמה חלקי גוף באותה תנועה.'],
  ['מה מותר ליד הרשת?','אסור לגעת ברשת בין האנטנות בזמן פעולה על הכדור, כולל הקפיצה והנחיתה.\nמותר לדרוך על קו האמצע. אסור שכף הרגל תעבור כולה לצד של היריבה.'],
- ['מה עושה כל תפקיד?','מגישה: מגיעה לנגיעה השנייה ומרימה את הכדור לתוקפות.\nקבלנית: מקבלת את הסרב ותוקפת, בדרך כלל מצד שמאל.\nחוסמת אמצע: חוסמת במרכז ותוקפת כדורים מהירים.\nמצליבה: עומדת בסיבוב מול המגישה ותוקפת, בדרך כלל מצד ימין.\nליברו: מומחית לקבלה ולהגנה בשורה האחורית.'],
+ ['מה עושה כל תפקיד?','{מגישה: מגיעה|מגיש: מגיע} לנגיעה השנייה {ומרימה|ומרים} את הכדור {לתוקפות|לתוקפים}.\n{קבלנית: מקבלת|קבלן: מקבל} את הסרב {ותוקפת|ותוקף}, בדרך כלל מצד שמאל.\n{חוסמת אמצע: חוסמת|חוסם אמצע: חוסם} במרכז {ותוקפת|ותוקף} כדורים מהירים.\n{מצליבה: עומדת|מצליב: עומד} בסיבוב מול {המגישה ותוקפת|המגיש ותוקף}, בדרך כלל מצד ימין.\nליברו: {מומחית|מומחה} לקבלה ולהגנה בשורה האחורית.'],
 ];
 let me=null,asked=null;
 const topOf=s=>S.slides.find(t=>t.id===s.parent)||s;
@@ -870,13 +906,13 @@ const ASKS={
     const add=(n,label)=>{if(by[n]){out.push(`${label}: ${player(by[n]).name} (${n})`);ids.push(by[n])}};
     for(const [l,r] of SIDE){if(l==z)add(r,'מימין');if(r==z)add(l,'משמאל')}
     for(const [f,b] of DEPTH){if(f==z)add(b,'מאחור');if(b==z)add(f,'מלפנים')}
-    return{text:'השכנות שלך בסדר הסיבוב:\n'+out.join('\n'),ids};
+    return{text:say('{השכנות|השכנים}')+' שלך בסדר הסיבוב:\n'+out.join('\n'),ids};
   }],
   order:['על מי לשמור בקבלה?',(s,z)=>{
     const by=byZone(s),out=[],ids=[];
     const add=(n,label)=>{if(by[n]){out.push(`• ${label} ${player(by[n]).name} (${n})`);ids.push(by[n])}};
     for(const [f,b] of DEPTH){if(f==z)add(b,'קרוב לרשת יותר מאשר');if(b==z)add(f,'רחוק מהרשת יותר מאשר')}
-    for(const [l,r] of SIDE){if(l==z)add(r,'משמאל לשחקנית');if(r==z)add(l,'מימין לשחקנית')}
+    for(const [l,r] of SIDE){if(l==z)add(r,say('משמאל {לשחקנית|לשחקן}'));if(r==z)add(l,say('מימין {לשחקנית|לשחקן}'))}
     return{text:'כשהיריבה מסרבת, המקום שלך חייב להיות:\n'+out.join('\n')+'\nאחרי שהכדור נזרק לסרב מותר לזוז.',ids};
   }],
   next:['לאן בסיבוב הבא?',(s,z)=>{
@@ -910,7 +946,7 @@ function renderLearn(){
   $('lwhere').textContent=`סיבוב ${tops.indexOf(top)+1} מתוך ${tops.length}`;
   $('ltabs').hidden=!kids.length;
   $('ltabs').replaceChildren(...[top,...kids].map(t=>button(t===top?'סיבוב':t.name.replace(' – '+top.name,''),t===s,()=>show(t))));
-  $('lslide').textContent=s.name;
+  $('lslide').textContent=nameOf(s);
   let a={text:'בחרו למעלה את השם שלכם, ואז לחצו על שאלה.'};
   if(asked&&(me||asked==='notes')){
     const q=ASKS[asked],z=zoneIn(s,me);
@@ -936,11 +972,16 @@ async function startLearn(){
   let saved;try{saved=localStorage.getItem('vb-learn-me')}catch(e){}
   me=S.roster.find(p=>p.name===saved)?.id||null;if(me)asked='where';
   $('lprev').onclick=()=>step(-1);$('lnext').onclick=()=>step(1);
-  $('rules').replaceChildren(...RULES.map(([q,a])=>{const d=el('details');d.append(el('summary',null,q),el('p',null,a));return d}));
+  $('rules').replaceChildren(...RULES.map(([q,a])=>{const d=el('details');d.append(el('summary',null,q),el('p',null,say(a)));return d}));
   renderLearn();
 }
 addEventListener('hashchange',()=>location.reload());
-if(LEARN)startLearn();else render();
+$('team').onclick=askGender;
+/* the choice is required: Escape does not close the question until a team is chosen */
+$('teamAsk').addEventListener('cancel',e=>{if(!S.gender)e.preventDefault()});
+$('teamAsk').addEventListener('close',()=>{if(!S.gender)askGender()});
+$('teamAsk').querySelectorAll('button').forEach(b=>b.onclick=()=>{setGender(b.dataset.g);$('teamAsk').close()});
+if(LEARN)startLearn();else{render();if(!S.gender)askGender()}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
