@@ -192,7 +192,8 @@ body.present #nav{display:flex}
     <h2>שחקנים (שם, מספר, תפקיד)</h2>
     <div id="roster"></div>
     <button id="add">+ הוספת שחקן</button>
-    <p class="hint" style="white-space:pre-line">• גוררים שחקן לכל מקום במגרש.
+    <p class="hint" style="white-space:pre-line">• בקבלה ובהגנה גוררים שחקן לכל מקום במגרש.
+• בשקופית הסיבוב העמדות קבועות ואין חצים.
 • גרירה על שחקן אחר מחליפה ביניהם (כולל מהספסל).
 • שינוי שם או מספר כאן מתעדכן בכל השקופיות.
 • חצים במקלדת מעבירים בין שקופיות.</p>
@@ -315,6 +316,12 @@ function upgrade(s){
     });
     s.liberoSynced=true;
   }
+  /* rotation slides have no arrows and keep the regular spots; moving is done in receive and defence */
+  s.slides.filter(isRotation).forEach(sl=>{
+    const zones=sl.zones||(sl.zones=zonesOf(sl.pos));
+    for(const id in sl.pos)if(Z[zones[id]])sl.pos[id]=at(zones[id]);
+    sl.arrows=[];
+  });
   return s;
 }
 let S;
@@ -434,9 +441,12 @@ function fillCourt(court,s,prefix){
 }
 function renderStage(){
   const s=slide();
+  const locked=isRotation(s);
+  if(locked)drawing=false;
   fillCourt($('court'),s,'ah');
   $('court').classList.toggle('draw',drawing);
   $('arrow').classList.toggle('on',drawing);
+  $('arrow').hidden=$('clearArrows').hidden=locked;
   $('rotate').hidden=!!s.parent;
   $('bench').replaceChildren(...S.roster.filter(p=>!s.pos[p.id]).map(p=>token(p)));
   renderIssues();
@@ -518,7 +528,8 @@ function ifDropped(id,e){
   if(under&&s.pos[under]){
     pos[under]=from;pos[id]=s.pos[under];
     if(!s.parent)return s;
-  }else pos[id]={x:clamp(p.x,6,94),y:clamp(p.y,7,91)};
+  }else if(isRotation(s))return s;
+  else pos[id]={x:clamp(p.x,6,94),y:clamp(p.y,7,91)};
   return{...s,pos};
 }
 const playerAt=(e,id)=>document.elementsFromPoint(e.clientX,e.clientY).map(n=>n.closest('.player:not(.ghost)')).find(n=>n&&n.dataset.id!==id)?.dataset.id;
@@ -586,10 +597,13 @@ function drop(id,e){
     });
   }
   if(p.inside){
+    if(from&&isRotation(s)){toast('כאן העמדות קבועות – מזיזים בשקופיות קבלה והגנה');return renderStage()}
     if(!from&&Object.keys(s.pos).length>=6){toast('כבר יש 6 על המגרש – יש לגרור את המחליף על השחקן שיוצא');return renderStage()}
     return apply(()=>{
       s.pos[id]={x:clamp(p.x,6,94),y:clamp(p.y,7,91)};
       if(s.zones&&!s.zones[id]){const free=Object.keys(Z).find(z=>!Object.values(s.zones).includes(z));if(free)s.zones[id]=free}
+      /* a player coming from the bench into a rotation slide takes the regular spot */
+      if(isRotation(s)&&s.zones?.[id])s.pos[id]=at(s.zones[id]);
     });
   }
   if(from&&document.elementFromPoint(e.clientX,e.clientY)?.closest('#benchWrap'))return apply(()=>{delete s.pos[id];if(s.zones)delete s.zones[id]});
