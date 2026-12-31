@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>לוח כדורעף – ע״י ארתור לנדה</title>
-<meta name="claude:search" content="לוח כדורעף בעברית, ע״י ארתור לנדה. גוררים שחקנים על מגרש, מנהלים שקופיות סיבוב עם קבלה והגנה, ומציגים כמו מצגת. Volleyball rotation and lineup board.">
+<title>לוח מאמן כדורעף – ע״י ארתור לנדה</title>
+<meta name="claude:search" content="לוח מאמן כדורעף בעברית, ע״י ארתור לנדה. גוררים שחקנים על מגרש, מנהלים שקופיות סיבוב עם קבלה והגנה, ומציגים כמו מצגת. Volleyball rotation and lineup board.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:"Segoe UI",Arial,sans-serif;background:#eef0f4;color:#1c2333}
@@ -208,7 +208,7 @@ body.present #nav{display:flex}
     <div id="rules"></div>
   </div>
 </section>
-<footer id="credit"><b>לוח כדורעף</b> ע״י ארתור לנדה</footer>
+<footer id="credit"><b>לוח מאמן כדורעף</b> ע״י ארתור לנדה</footer>
 <div id="print"></div>
 <dialog id="sendMenu" class="menu" aria-label="שליחה לקבוצה">
   <button id="lesson"><b>🎓 לומדה</b>קישור: כל שחקן בוחר את השם שלו ושואל שאלות</button>
@@ -855,7 +855,7 @@ $('file').onchange=async()=>{
     const data=JSON.parse(await f.text());
     if(!valid(data)||!data.slides.every(s=>s.pos&&Array.isArray(s.arrows)))throw 0;
     change(()=>{S=upgrade(data);S.cur=0});toast('המערך נטען');
-  }catch(e){toast('הקובץ לא מתאים ללוח הכדורעף')}
+  }catch(e){toast('הקובץ לא מתאים ללוח מאמן כדורעף')}
   $('file').value='';
 };
 /* ---------- lesson: the whole lineup travels inside the link, after the #, so it is not sent to the site ---------- */
@@ -996,7 +996,7 @@ function step(d){
 async function startLearn(){
   document.body.classList.add('learn');
   try{S=await readLink()}catch(e){$('ltitle').textContent='לומדת כדורעף';$('lbad').hidden=false;$('lbody').hidden=true;return}
-  document.title=S.title+' – לוח כדורעף';
+  document.title=S.title+' – לוח מאמן כדורעף';
   let saved;try{saved=localStorage.getItem('vb-learn-me')}catch(e){}
   me=S.roster.find(p=>p.name===saved)?.id||null;if(me)asked='where';
   $('lprev').onclick=()=>step(-1);$('lnext').onclick=()=>step(1);
