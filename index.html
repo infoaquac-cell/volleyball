@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>לוח עמדות כדורעף</title>
-<meta name="claude:search" content="לוח עמדות כדורעף בעברית. גוררים שחקנים על מגרש, מנהלים שקופיות סיבוב עם קבלה והגנה, ומציגים כמו מצגת. Volleyball rotation and lineup board.">
+<title>לוח כדורעף – ע״י ארתור לנדה</title>
+<meta name="claude:search" content="לוח כדורעף בעברית, ע״י ארתור לנדה. גוררים שחקנים על מגרש, מנהלים שקופיות סיבוב עם קבלה והגנה, ומציגים כמו מצגת. Volleyball rotation and lineup board.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:"Segoe UI",Arial,sans-serif;background:#eef0f4;color:#1c2333}
@@ -66,6 +66,8 @@ body.present #stage{max-width:min(96vw,calc(100vh - 150px))}
 body.present #exit{display:block}
 body.present #notes{border:0;background:transparent;text-align:center;resize:none}
 #print{display:none}
+#credit{text-align:center;padding:6px 12px 20px;font-size:14px;color:#5b6478}
+body.present #credit{display:none}
 #issues{margin-top:10px;padding:10px 12px;background:#fff1f0;border:1px solid #d62828;border-radius:10px;font-size:15px;line-height:1.5}
 #issues.near{background:#fff8e1;border-color:#d99a00}
 #issues p+p{margin-top:6px}
@@ -125,7 +127,7 @@ body.present #nav{display:flex}
 }
 @media print{
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  header,main,#toast,#exit{display:none!important}
+  header,main,#toast,#exit,#credit{display:none!important}
   body{background:#fff}
   #print{display:block}
   .page{break-after:page;width:165mm;margin:0 auto}
@@ -206,6 +208,7 @@ body.present #nav{display:flex}
     <div id="rules"></div>
   </div>
 </section>
+<footer id="credit"><b>לוח כדורעף</b> ע״י ארתור לנדה</footer>
 <div id="print"></div>
 <dialog id="sendMenu" class="menu" aria-label="שליחה לקבוצה">
   <button id="lesson"><b>🎓 לומדה</b>קישור: כל שחקן בוחר את השם שלו ושואל שאלות</button>
@@ -852,7 +855,7 @@ $('file').onchange=async()=>{
     const data=JSON.parse(await f.text());
     if(!valid(data)||!data.slides.every(s=>s.pos&&Array.isArray(s.arrows)))throw 0;
     change(()=>{S=upgrade(data);S.cur=0});toast('המערך נטען');
-  }catch(e){toast('הקובץ לא מתאים ללוח העמדות')}
+  }catch(e){toast('הקובץ לא מתאים ללוח הכדורעף')}
   $('file').value='';
 };
 /* ---------- lesson: the whole lineup travels inside the link, after the #, so it is not sent to the site ---------- */
@@ -993,7 +996,7 @@ function step(d){
 async function startLearn(){
   document.body.classList.add('learn');
   try{S=await readLink()}catch(e){$('ltitle').textContent='לומדת כדורעף';$('lbad').hidden=false;$('lbody').hidden=true;return}
-  document.title=S.title;
+  document.title=S.title+' – לוח כדורעף';
   let saved;try{saved=localStorage.getItem('vb-learn-me')}catch(e){}
   me=S.roster.find(p=>p.name===saved)?.id||null;if(me)asked='where';
   $('lprev').onclick=()=>step(-1);$('lnext').onclick=()=>step(1);
