@@ -60,7 +60,7 @@ input.dot{width:22px;height:22px;padding:0;border:0;background:none;cursor:point
 .hint{font-size:12px;color:#5b6478;margin-top:8px;line-height:1.5}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1c2333;color:#fff;padding:8px 16px;border-radius:8px;display:none;z-index:100}
 #exit{display:none;position:fixed;top:12px;left:12px;z-index:50}
-body.present header,body.present aside,body.present #benchWrap,body.present #tools,body.present #issues{display:none}
+body.present header,body.present aside,body.present #benchWrap,body.present #tools,body.present #status,body.present #issues{display:none}
 body.present main{display:block}
 body.present #stage{max-width:min(96vw,calc(100vh - 150px))}
 body.present #exit{display:block}
@@ -71,6 +71,16 @@ body.present #notes{border:0;background:transparent;text-align:center;resize:non
 #issues p+p{margin-top:6px}
 .player.bad .disc{border-color:#d62828;box-shadow:0 0 0 .9cqw #d62828}
 .player.bad.near .disc{border-color:#ffc400;box-shadow:0 0 0 .9cqw #d99a00}
+#status{display:block;width:100%;min-height:44px;margin-bottom:8px;padding:6px 10px;border-radius:9px;font-size:15px;font-weight:700;text-align:center;background:#e9edf5;border:1px solid #c9ced9;color:#3d465a}
+#status.ok{background:#e5f6ec;border-color:#12875a;color:#0c5c3d}
+#status.bad{background:#fff1f0;border-color:#d62828;color:#a51616}
+#status.near{background:#fff8e1;border-color:#d99a00;color:#7a5600}
+.menu{margin:auto;width:min(92vw,400px);border:0;border-radius:14px;padding:12px}
+.menu[open]{display:grid;gap:8px}
+.menu::backdrop{background:#0008}
+.menu button{padding:12px 14px;text-align:start;line-height:1.45;color:#4d566a;font-size:15px}
+.menu button b{display:block;font-size:17px;color:#1c2333}
+.menu button[data-close]{text-align:center}
 #shareAsk{margin:auto;width:min(92vw,400px);border:0;border-radius:12px;padding:16px;line-height:1.5}
 #shareAsk::backdrop{background:#0008}
 #shareAsk p{margin-bottom:12px;white-space:pre-line}
@@ -136,11 +146,8 @@ body.present #nav{display:flex}
   <span class="sep"></span>
   <button id="undo">↶ בטל</button>
   <button id="present">▶ מצגת</button>
-  <button id="share">📤 שיתוף לקבוצה</button>
-  <button id="lesson">🎓 שליחה כלומדה</button>
-  <button id="printBtn">🖨 הדפסה / PDF</button>
-  <button id="save">💾 שמירה לקובץ</button>
-  <button id="load">📂 טעינה מקובץ</button>
+  <button id="send">📤 שליחה</button>
+  <button id="more">☰ עוד</button>
   <input type="file" id="file" accept=".json" hidden>
 </header>
 <button id="exit">✕ יציאה מהמצגת</button>
@@ -163,6 +170,7 @@ body.present #nav{display:flex}
       <button id="rotate">⟳ סיבוב</button>
       <button id="arrow">➜ ציור חצים</button>
       <button id="clearArrows">מחיקת חצים</button>    </div>
+    <button id="status" aria-live="polite"></button>
     <div class="net"></div>
     <div id="court" class="court"></div>
     <div id="issues" role="status" hidden></div>
@@ -199,6 +207,17 @@ body.present #nav{display:flex}
   </div>
 </section>
 <div id="print"></div>
+<dialog id="sendMenu" class="menu" aria-label="שליחה לקבוצה">
+  <button id="lesson"><b>🎓 לומדה</b>קישור: כל שחקן בוחר את השם שלו ושואל שאלות</button>
+  <button id="share"><b>📄 קובץ PDF</b>עמוד לכל שקופית, לצפייה בלבד</button>
+  <button data-close>ביטול</button>
+</dialog>
+<dialog id="moreMenu" class="menu" aria-label="עוד אפשרויות">
+  <button id="printBtn"><b>🖨 הדפסה</b>להדפיס את כל השקופיות</button>
+  <button id="save"><b>💾 שמירה לקובץ</b>גיבוי, או העברה למכשיר אחר</button>
+  <button id="load"><b>📂 טעינה מקובץ</b>פתיחת מערך ששמרת. מחליף את המערך הנוכחי</button>
+  <button data-close>ביטול</button>
+</dialog>
 <dialog id="shareAsk">
   <p id="shareList"></p>
   <div class="row"><button id="shareGo" class="on">לשתף בכל זאת</button><button id="shareFix">לחזור ולתקן</button></div>
@@ -369,12 +388,24 @@ function issuesOf(s){
     `${label(left)} ו${'\u200f'}${label(right)} הפוכים בצדדים. בקבלה, עד שהכדור נזרק לסרב, מי שבעמדה ${left} צריך להיות משמאל למי שבעמדה ${right}.`);
   return found;
 }
-function renderIssues(){
-  const list=document.body.classList.contains('present')?[]:issuesOf(slide()),box=$('issues');
+/* one line above the court that always says whether this slide is checked and what was found */
+function renderStatus(s,list){
+  const on=Object.keys(s.pos).length,near=list.length&&list.every(i=>i.near),b=$('status');
+  const [kind,text]=near?['near','⚠️ מצב גבולי, ההסבר מתחת למגרש']
+    :list.length?['bad',(isReceive(s)&&list.some(i=>i.ids.length>1)?'⚠️ יש עבירת רוטציה':'⚠️ ליברו בשורה הקדמית')+', ההסבר מתחת למגרש']
+    :!isReceive(s)?['','ℹ️ כאן לא נבדקות עמדות, רק בשקופיות קבלה']
+    :on<6?['',`ℹ️ יש רק ${on} על המגרש, צריך 6 לבדיקה מלאה`]
+    :['ok','✅ אין עבירת רוטציה'];
+  b.className=kind;if(b.textContent!==text)b.textContent=text;
+}
+/* while a player is dragged, s is the slide as it would be if she were dropped now */
+function renderIssues(s=slide()){
+  const list=document.body.classList.contains('present')?[]:issuesOf(s),box=$('issues');
+  renderStatus(s,list);
   box.hidden=!list.length;
   box.classList.toggle('near',list.every(i=>i.near));
   box.replaceChildren(...list.map(i=>el('p',null,'⚠️ '+i.text)));
-  document.querySelectorAll('#court .player').forEach(t=>{
+  document.querySelectorAll('#court .player,.ghost').forEach(t=>{
     const own=list.filter(i=>i.ids.includes(t.dataset.id));
     t.classList.toggle('bad',own.length>0);t.classList.toggle('near',own.length>0&&own.every(i=>i.near));
   });
@@ -468,6 +499,19 @@ function pct(e){
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
+/* the slide as it would look if a player from the court were dropped here; the saved slide is not changed */
+function ifDropped(id,e){
+  const s=slide(),from=s.pos[id],p=pct(e);
+  if(!from||!p.inside)return s;
+  const under=playerAt(e,id),pos={...s.pos};
+  if(under&&s.pos[under]){
+    pos[under]=from;pos[id]=s.pos[under];
+    if(!s.parent)return s;
+  }else pos[id]={x:clamp(p.x,6,94),y:clamp(p.y,7,91)};
+  return{...s,pos};
+}
+const playerAt=(e,id)=>document.elementsFromPoint(e.clientX,e.clientY).map(n=>n.closest('.player:not(.ghost)')).find(n=>n&&n.dataset.id!==id)?.dataset.id;
+
 /* drag players */
 function startDrag(e){
   const t=e.target.closest('.player');
@@ -481,10 +525,11 @@ function startDrag(e){
   const move=ev=>{
     if(!ghost){
       if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<4)return;
-      ghost=token(player(id));ghost.classList.add('ghost','dragging');document.body.append(ghost);
+      ghost=token(player(id),zonesShown(slide())[id]);ghost.classList.add('ghost','dragging');document.body.append(ghost);
       t.style.opacity=.25;
     }
     ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px';
+    renderIssues(ifDropped(id,ev));
   };
   const end=ev=>{
     removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
@@ -515,9 +560,9 @@ function syncFolder(top,before){
 function drop(id,e){
   const s=slide(),from=s.pos[id],p=pct(e);
   const apply=fn=>change(()=>{const before=Object.keys(s.pos);fn();if(!s.parent)syncFolder(s,before)});
-  const under=document.elementsFromPoint(e.clientX,e.clientY).map(n=>n.closest('.player:not(.ghost)')).find(n=>n&&n.dataset.id!==id);
-  if(under){
-    const other=under.dataset.id,to=s.pos[other];
+  const other=playerAt(e,id);
+  if(other){
+    const to=s.pos[other];
     if(from||to)return apply(()=>{
       if(from)s.pos[other]=from;else delete s.pos[other];
       if(to)s.pos[id]=to;else delete s.pos[id];
@@ -784,6 +829,12 @@ $('lesson').onclick=()=>askFirst(shareLesson);
 $('shareGo').onclick=()=>{$('shareAsk').close();pending()};
 $('shareFix').onclick=()=>{$('shareAsk').close();go(S.slides.findIndex(s=>issuesOf(s).length))};
 
+/* menus: a choice closes the menu first, then runs */
+$('send').onclick=()=>$('sendMenu').showModal();
+$('more').onclick=()=>$('moreMenu').showModal();
+document.querySelectorAll('.menu').forEach(m=>m.addEventListener('click',e=>{if(e.target===m||e.target.closest('button'))m.close()},true));
+$('status').onclick=()=>{if(!$('issues').hidden)$('issues').scrollIntoView({behavior:'smooth',block:'center'})};
+
 /* save / load */
 $('save').onclick=()=>{
   const a=el('a');
@@ -794,7 +845,7 @@ $('save').onclick=()=>{
 $('load').onclick=()=>$('file').click();
 $('prev').onclick=()=>go(S.cur-1);
 $('next').onclick=()=>go(S.cur+1);
-if(window.claude)$('save').hidden=$('printBtn').hidden=$('share').hidden=$('lesson').hidden=true;
+if(window.claude)$('save').hidden=$('printBtn').hidden=$('send').hidden=true;
 $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;
   try{
